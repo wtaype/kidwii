@@ -13,6 +13,8 @@
     "deploy": "pnpm build && firebase deploy --only hosting"
   },
   "dependencies": {
-    "astro": "^7.5.2"
+    "astro": "^7.5.2",
+    "firebase": "^13.5.1",
+    "qrcode": "^1.5.4"
   }
 }

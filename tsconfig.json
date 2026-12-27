@@ -1,5 +1,21 @@
 {
   "extends": "astro/tsconfigs/strict",
-  "include": [".astro/types.d.ts", "**/*"],
+  "compilerOptions": {
+    "paths": {
+      "@/*": ["./src/*"],
+      "@wii": ["./src/wii.js"],
+      "@core/*": ["./src/core/*"],
+      "@componentes/*": ["./src/core/componentes/*"],
+      "@layouts/*": ["../../kidwii/kidwii-web/src/core/layouts/*"],
+      "@wicss/*": ["./src/core/wicss/*"],
+      "@widev/*": ["./src/core/widev/*"],
+      "@idioma": ["./src/core/idioma/idioma.ts"],
+      "@idioma/*": ["./src/core/idioma/*"],
+      "@semillas": ["./src/semillas/configurar.js"],
+      "@semillas/*": ["./src/semillas/*"],
+      "@feature/*": ["./src/feature/*"]
+    }
+  },
+  "include": [".astro/types.d.ts", "**/*", "../../kidwii/kidwii-web/src/core/layouts"],
   "exclude": ["dist"]
 }
