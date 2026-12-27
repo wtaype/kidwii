@@ -51,6 +51,21 @@ function setAboutModal(open) {
   document.body.classList.toggle('kw-modal-open', open);
 }
 
+function syncScrollTopUI() {
+  const btn = document.getElementById('btnScrollTop');
+  if (btn) btn.classList.toggle('is-visible', window.scrollY > 360);
+}
+
+let _scrollTick = false;
+function onScrollTopCheck() {
+  if (_scrollTick) return;
+  _scrollTick = true;
+  requestAnimationFrame(() => {
+    syncScrollTopUI();
+    _scrollTick = false;
+  });
+}
+
 let _sideAnimTimer = null;
 function toggleSidebar() {
   const next = !Boolean(getls(KEY_SB));
@@ -70,6 +85,7 @@ if (typeof window !== 'undefined' && !window.__kwShellBound) {
   escucharTemaSistema(() => syncTemaUI());
   window.addEventListener('witema-changed', () => syncTemaUI());
   window.addEventListener('kw:sync', (e) => syncEstadoNubeUI(e.detail));
+  window.addEventListener('scroll', onScrollTopCheck, { passive: true });
   window.matchMedia?.('(max-width: 900px)').addEventListener?.('change', syncSidebarUI);
 
   document.addEventListener('click', (e) => {
@@ -96,6 +112,11 @@ if (typeof window !== 'undefined' && !window.__kwShellBound) {
       if (action === 'close-about') {
         e.preventDefault();
         setAboutModal(false);
+        return;
+      }
+      if (action === 'scroll-top') {
+        e.preventDefault();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
         return;
       }
     }
@@ -150,6 +171,7 @@ function initShell() {
   syncTemaUI();
   syncSidebarUI();
   syncRutaActiva();
+  syncScrollTopUI();
   iniciarGestosSwipe({
     selectorNav: '.kw-mob-nav a[href], .kw-side-nav a[href]',
     excluir: 'input, textarea, select, button, a, iframe, canvas, progress, .kw-scroll-pills, .kw-day-pills, .no-swipe, [data-no-swipe]'

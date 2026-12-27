@@ -93,6 +93,18 @@ const colorNoche = TEMA_COLORES.noche;
       </button>
     </div>
 
+    <button
+      type="button"
+      class="kw-scroll-top"
+      id="btnScrollTop"
+      data-action="scroll-top"
+      aria-label="Volver arriba"
+      title="Volver arriba"
+      transition:persist="kw-scroll-top"
+    >
+      <i class="fa-solid fa-circle-chevron-up" aria-hidden="true"></i>
+    </button>
+
     <script>
       import '@layouts/principal.js';
       if ('serviceWorker' in navigator && location.protocol === 'https:') {

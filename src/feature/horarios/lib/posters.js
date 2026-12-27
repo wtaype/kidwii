@@ -484,7 +484,7 @@ export function downloadCanvasPng(canvas, fileName, okMsg) {
   Mensaje(okMsg, 'success');
 }
 
-export function shareCanvasPng({ canvas, fileName, title, text, btn }) {
+export function shareCanvasPng({ canvas, fileName, title = '', text, btn, copiedMsg = 'Imagen copiada al portapapeles' }) {
   if (!canvas) {
     wicopy(text, btn, '¡Copiado!');
     return;
@@ -493,9 +493,10 @@ export function shareCanvasPng({ canvas, fileName, title, text, btn }) {
     if (blob && navigator.share) {
       const file = new File([blob], fileName, { type: 'image/png' });
       const canFiles = typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] });
+      const payload = { ...(title ? { title } : {}), text };
       try {
-        if (canFiles) await navigator.share({ title, text, files: [file] });
-        else await navigator.share({ title, text });
+        if (canFiles) await navigator.share({ ...payload, files: [file] });
+        else await navigator.share(payload);
         return;
       } catch (err) {
         if (err?.name === 'AbortError') return;
@@ -504,11 +505,11 @@ export function shareCanvasPng({ canvas, fileName, title, text, btn }) {
     if (blob && navigator.clipboard?.write && typeof ClipboardItem !== 'undefined') {
       try {
         await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
-        Mensaje('Imagen copiada al portapapeles', 'success');
+        Mensaje(copiedMsg, 'success');
         return;
       } catch {}
     }
     wicopy(text, btn, '¡Texto copiado!');
-    Mensaje('Resumen copiado para compartir', 'success');
+    Mensaje('Mensaje copiado para compartir', 'success');
   }, 'image/png');
 }

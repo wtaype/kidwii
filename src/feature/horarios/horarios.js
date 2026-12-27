@@ -1,9 +1,10 @@
 // src/feature/horarios/horarios.js
 // Feature Horarios (ISO YYYY-MM-DD + camelCase Firestore Read-Smart + ovejas lazy al clic)
 import { Mensaje } from '@widev/mensajes.js';
-import { wicopy } from '@widev/copy.js';
 import { getls, savels } from '@widev/storage.js';
-import { wiConfirmar } from '@widev/confirmar.js';
+import { Saludar } from '@widev/saludo.js';
+import { abrirGaleria } from '@widev/galeria.js';
+import { cerrarTodos } from '@widev/modales.js';
 import { COL_FIRESTORE, MESES_ES, STORAGE_KEYS, HORAS_PERSIST } from '@semillas';
 import { SERVICIOS_BASE, AJUSTES_BASE, SEED_DEC_2026, KEEPER_QUOTES } from '@semillas/horarios.js';
 import {
@@ -363,6 +364,8 @@ export function init() {
 
   // ── Renders UI ────────────────────────────────────────────────────────────
   const renderSatBar = () => {
+    const lblSat = $('lblSatMonth');
+    if (lblSat) lblSat.textContent = `${MESES_ES[curMonth].slice(0, 3)}:`;
     const box = $('satChips');
     if (!box) return;
     const added = new Set(mesData.sabadosExtra || []);
@@ -642,99 +645,56 @@ export function init() {
   inpPosterTitle?.addEventListener('input', () => { savePrefs(); schedulePosterDraw(); });
   inpAttTitle?.addEventListener('input', () => { savePrefs(); scheduleAttDraw(); });
 
-  $('btnCopyPosterImg')?.addEventListener('click', () => copyCanvasPng($('kwPosterCanvas'), 'Poster copiado al portapapeles'));
+  // Vista ampliada con wiGaleria (zoom clic/rueda, paneo táctil y teclado +/-/0/Esc)
+  const bindCanvasZoom = (canvasId, imgId, selector, getAlt) => {
+    const canvas = $(canvasId);
+    if (!canvas) return;
+    const abrir = () => {
+      const img = $(imgId);
+      if (!img) return;
+      img.src = canvas.toDataURL('image/png');
+      img.alt = getAlt();
+      abrirGaleria(img, selector, 'Vista previa');
+    };
+    canvas.addEventListener('click', abrir);
+    canvas.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        abrir();
+      }
+    });
+  };
+  bindCanvasZoom('kwPosterCanvas', 'kwPosterZoomImg', '.kw-poster-zoom-img', () =>
+    `${inpPosterTitle?.value.trim() || 'SERVICIO KIDS'} · ${MESES_ES[curMonth]} ${curYear}`
+  );
+  bindCanvasZoom('kwAttCanvas', 'kwAttZoomImg', '.kw-att-zoom-img', () =>
+    `${inpAttTitle?.value.trim() || 'ASISTENCIA 3 - 5 AÑOS'} · ${getAttSnap().label}`
+  );
+
+  // WhatsApp: solo imagen PNG + saludo según la hora (sin links)
+  $('btnSharePosterWa')?.addEventListener('click', (e) => {
+    const text = `${Saludar()} les comparto el horario actualizado.`;
+    shareCanvasPng({
+      canvas: $('kwPosterCanvas'),
+      fileName: `horario-kids-${mesClaveDe(curYear, curMonth)}.png`,
+      title: '',
+      text,
+      btn: e.currentTarget,
+      copiedMsg: `Imagen copiada · "${text}"`
+    });
+  });
   $('btnDownloadPoster')?.addEventListener('click', () =>
     downloadCanvasPng($('kwPosterCanvas'), `servicio-kids-${mesClaveDe(curYear, curMonth)}.png`, 'Poster PNG descargado')
   );
-  $('btnCopyWaText')?.addEventListener('click', async (e) => {
-    const cols = getActiveCols();
-    const title = inpPosterTitle?.value.trim() || 'SERVICIO KIDS';
-    const lines = [`*${title} - ${MESES_ES[curMonth].toUpperCase()} ${curYear}*`, ''];
-    servicios.forEach((s) => {
-      lines.push(`*${s.nombre}*`);
-      cols.forEach((c) => {
-        const ppl = parsePeople(getCell(c.iso, s.id).texto);
-        if (!ppl.length) return;
-        lines.push(`• ${c.label}: ${ppl.map((p) => (p.isLeader ? `${p.name} (${p.role || 'Maestra'})` : p.name)).join(', ')}`);
-      });
-      lines.push('');
-    });
-    const text = lines.join('\n').trim();
-    if (navigator.share) {
-      try { await navigator.share({ title, text }); return; } catch {}
-    }
-    wicopy(text, e.currentTarget, '¡Copiado!');
-    Mensaje('Horario copiado para compartir', 'success');
-  });
-
-  // Copiar día anterior (con confirmación modal limpia wiConfirmar)
-  $('btnCopyPrevDay')?.addEventListener('click', async () => {
-    const cols = getActiveCols();
-    const idx = cols.findIndex((c) => c.iso === selectedIso);
-    const prev = cols.slice(0, idx).reverse().find((c) => servicios.some((s) => getCell(c.iso, s.id).texto.trim()));
-    if (!prev) { Mensaje('No hay un día anterior con datos en este mes', 'warning'); return; }
-    const hasData = servicios.some((s) => getCell(selectedIso, s.id).texto.trim());
-    if (hasData) {
-      const ok = await wiConfirmar(`¿Reemplazar los nombres de ${cols[idx]?.label || selectedIso} con los de ${prev.label}?`, {
-        titulo: 'Copiar día anterior', siTexto: 'Reemplazar', noTexto: 'Cancelar'
-      });
-      if (!ok) return;
-    }
-    servicios.forEach((s) => {
-      const from = getCell(prev.iso, s.id);
-      const to = getCell(selectedIso, s.id);
-      to.texto = from.texto;
-      to.especial = from.especial;
-    });
-    persistMes();
-    renderAll();
-    Mensaje(`Copiado desde ${prev.label}`, 'success');
-  });
-
-  // Copiar rol del mes anterior (se alinea domingo a domingo)
-  $('btnCopyPrevMonth')?.addEventListener('click', async () => {
-    let pm = curMonth - 1;
-    let py = curYear;
-    if (pm < 0) { pm = 11; py--; }
-    const prevMk = mesClaveDe(py, pm);
-    const prevData = leerCacheLocal(horCacheKey(prevMk), null);
-    const prevSuns = getDaysOfWeek(py, pm, 0);
-    if (!prevData?.celdas || !Object.keys(prevData.celdas).length) {
-      Mensaje(`Abre primero ${MESES_ES[pm]} ${py} para tener sus datos en caché`, 'warning');
-      return;
-    }
-    const ok = await wiConfirmar(`¿Copiar los domingos de ${MESES_ES[pm]} ${py} hacia ${MESES_ES[curMonth]} ${curYear}?`, {
-      titulo: 'Copiar mes anterior', siTexto: 'Copiar rol', noTexto: 'Cancelar'
-    });
-    if (!ok) return;
-    curSundays.forEach((sun, i) => {
-      const src = prevSuns[Math.min(i, prevSuns.length - 1)];
-      if (!src || !prevData.celdas[src.iso]) return;
-      mesData.celdas[sun.iso] = structuredClone(prevData.celdas[src.iso]);
-    });
-    persistMes();
-    renderAll();
-    Mensaje(`Rol copiado desde ${MESES_ES[pm]}`, 'success');
-  });
-
-  // Restaurar ejemplo de diciembre con wiConfirmar()
-  $('btnRestoreSeed')?.addEventListener('click', async () => {
-    const ok = await wiConfirmar('¿Restaurar los datos de ejemplo de Diciembre 2026?', {
-      titulo: 'Restaurar ejemplo', tipo: 'warning', siTexto: 'Restaurar', noTexto: 'Cancelar'
-    });
-    if (!ok) return;
-    const seed = structuredClone(SEED_DEC_2026);
-    curYear = 2026;
-    curMonth = 11;
-    curSundays = getDaysOfWeek(curYear, curMonth, 0);
-    curSaturdays = getDaysOfWeek(curYear, curMonth, 6);
-    mesData = seed;
-    selectedIso = pickSmartIso(getActiveCols());
-    statsManualAll = false;
-    statsScope = selectedIso;
-    persistMes();
-    renderAll();
-    Mensaje('Ejemplo de diciembre restaurado', 'success');
+  // Lápiz: bajar/ir al editor del horario y enfocar el primer campo
+  $('btnEditHorario')?.addEventListener('click', () => {
+    const panel = $('panelRol');
+    if (rolMode !== 'day') { rolMode = 'day'; renderAll(); }
+    panel?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    setTimeout(() => {
+      const ta = activeTextarea || document.querySelector('#dayServicesWrap textarea');
+      ta?.focus({ preventScroll: true });
+    }, 320);
   });
 
   // Asistencia textareas + acciones
@@ -879,6 +839,7 @@ export function init() {
 
   // Cleanup automático al salir de / (invocado por principal.js en astro:before-swap)
   return () => {
+    cerrarTodos();
     if (unsubMes) { unsubMes(); unsubMes = null; }
     if (keeperTimer) { clearInterval(keeperTimer); keeperTimer = null; }
   };

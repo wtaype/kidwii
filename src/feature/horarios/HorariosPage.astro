@@ -20,7 +20,7 @@ const ovejaInicial = ovejas[0] || {
       <header class="kw-panel-head">
         <div class="kw-ph-left">
           <i class="fa-solid fa-image kw-ph-ico is-sun" aria-hidden="true"></i>
-          <h2>Poster PNG en vivo</h2>
+          <h2>Horario en vivo</h2>
           <div class="kw-month-mini" aria-label="Selector de mes y año">
             <button type="button" class="kw-xs-btn" id="btnMonthPrev" aria-label="Mes anterior">
               <i class="fa-solid fa-chevron-left" aria-hidden="true"></i>
@@ -46,29 +46,40 @@ const ovejaInicial = ovejas[0] || {
       </header>
 
       <div class="kw-poster-stage">
-        <canvas id="kwPosterCanvas" width="1920" height="1080" aria-label="Vista previa real del poster mensual"></canvas>
+        <canvas
+          id="kwPosterCanvas"
+          width="1920"
+          height="1080"
+          role="button"
+          tabindex="0"
+          title="Toca para ampliar y hacer zoom"
+          aria-label="Vista previa real del horario mensual. Toca para ampliar"
+        ></canvas>
+        <img id="kwPosterZoomImg" class="kw-poster-zoom-img" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="Horario en vivo" />
       </div>
 
       <div class="kw-poster-bar">
         <input type="text" id="inpPosterTitle" class="kw-inp-sm" value="SERVICIO KIDS" maxlength="40" aria-label="Título del poster" placeholder="Título" />
         <div class="kw-poster-acts">
-          <button type="button" class="kw-act-btn" id="btnCopyWaText" title="Compartir horario">
-            <i class="fa-solid fa-share-nodes" aria-hidden="true"></i>
-            <span>Compartir</span>
+          <button type="button" class="kw-act-btn is-wa" id="btnSharePosterWa" title="Compartir imagen por WhatsApp" aria-label="Compartir por WhatsApp">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2 22l5.25-1.38a9.9 9.9 0 0 0 4.79 1.22h.01c5.46 0 9.91-4.45 9.91-9.91C21.96 6.45 17.5 2 12.04 2zm5.78 14.12c-.24.68-1.42 1.3-1.95 1.38-.5.07-1.13.1-1.82-.11a16.5 16.5 0 0 1-1.65-.61c-2.9-1.25-4.8-4.18-4.94-4.38-.15-.19-1.18-1.57-1.18-2.99 0-1.42.75-2.12 1.01-2.41.27-.29.58-.36.77-.36h.56c.18 0 .42-.07.66.5.24.58.82 2 .89 2.14.07.15.12.32.02.51-.1.19-.15.32-.29.48-.15.17-.31.38-.44.51-.15.15-.3.3-.13.59.17.29.75 1.24 1.62 2.01 1.11.99 2.05 1.3 2.34 1.44.29.15.46.12.63-.07.17-.19.73-.85.92-1.14.19-.29.39-.24.65-.15.27.1 1.69.8 1.98.94.29.15.48.22.56.34.07.12.07.7-.17 1.38z"/>
+            </svg>
+            <span>WhatsApp</span>
           </button>
-          <button type="button" class="kw-act-btn" id="btnCopyPosterImg" title="Copiar imagen PNG">
-            <i class="fa-solid fa-copy" aria-hidden="true"></i>
-            <span>Copiar</span>
-          </button>
-          <button type="button" class="kw-act-btn is-primary" id="btnDownloadPoster" title="Descargar poster PNG">
+          <button type="button" class="kw-act-btn is-primary" id="btnDownloadPoster" title="Descargar horario PNG" aria-label="Descargar PNG">
             <i class="fa-solid fa-download" aria-hidden="true"></i>
             <span>Descargar</span>
+          </button>
+          <button type="button" class="kw-act-btn" id="btnEditHorario" title="Editar horario de abajo" aria-label="Editar horario">
+            <i class="fa-solid fa-pen" aria-hidden="true"></i>
+            <span>Editar</span>
           </button>
         </div>
       </div>
     </article>
 
-    <article class="kw-panel kw-panel-rol">
+    <article class="kw-panel kw-panel-rol" id="panelRol">
       <header class="kw-panel-head">
         <div class="kw-ph-left">
           <i class="fa-solid fa-calendar-check kw-ph-ico is-mint" aria-hidden="true"></i>
@@ -76,32 +87,21 @@ const ovejaInicial = ovejas[0] || {
           <span class="kw-smart-badge" id="rolSmartBadge">Mañana</span>
         </div>
         <div class="kw-ph-right">
-          <button type="button" class="kw-chip-act" id="btnCopyPrevDay" title="Copiar servidores del día anterior">
-            <i class="fa-solid fa-copy" aria-hidden="true"></i>
-            <span>Copiar ant.</span>
-          </button>
-          <button type="button" class="kw-chip-act" id="btnCopyPrevMonth" title="Copiar rol del mes anterior">
-            <i class="fa-solid fa-clone" aria-hidden="true"></i>
-            <span>Mes ant.</span>
-          </button>
           <div class="kw-seg-mini" role="group" aria-label="Vista del editor">
             <button type="button" class="kw-seg-btn is-active" id="btnModeDay" title="Solo 4 servicios del día">Día</button>
             <button type="button" class="kw-seg-btn" id="btnModeMonth" title="Tabla completa del mes">Mes</button>
           </div>
-          <button type="button" class="kw-chip-act" id="btnRestoreSeed" title="Restaurar ejemplo de diciembre">
-            <i class="fa-solid fa-rotate-left" aria-hidden="true"></i>
-            <span>Ej. Dic</span>
-          </button>
         </div>
       </header>
 
       <div class="kw-sat-bar" aria-label="Sábados del mes">
         <span class="kw-sat-lbl">
           <i class="fa-solid fa-calendar-plus" aria-hidden="true"></i>
-          Sábados:
+          <span class="kw-sat-word">Sáb</span>
+          <span id="lblSatMonth">Dic:</span>
         </span>
         <div class="kw-sat-chips" id="satChips"></div>
-        <button type="button" class="kw-chip-act kw-roster-tog" id="btnToggleRosterChips" title="Mostrar u ocultar chips rápidos del equipo">
+        <button type="button" class="kw-chip-act kw-roster-tog" id="btnToggleRosterChips" title="Mostrar u ocultar chips rápidos del equipo" aria-label="Equipo">
           <i class="fa-solid fa-users" aria-hidden="true"></i>
           <span>Equipo</span>
         </button>
@@ -162,7 +162,16 @@ const ovejaInicial = ovejas[0] || {
         <div class="kw-att-split">
           <div class="kw-att-media">
             <div class="kw-att-stage">
-              <canvas id="kwAttCanvas" width="1200" height="800" aria-label="Vista previa de imagen de asistencia"></canvas>
+              <canvas
+                id="kwAttCanvas"
+                width="1200"
+                height="800"
+                role="button"
+                tabindex="0"
+                title="Toca para ampliar y hacer zoom"
+                aria-label="Vista previa de imagen de asistencia. Toca para ampliar"
+              ></canvas>
+              <img id="kwAttZoomImg" class="kw-att-zoom-img" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="Asistencia" />
             </div>
             <div class="kw-att-actions">
               <input type="text" id="inpAttTitle" class="kw-inp-sm kw-att-title-inp" value="ASISTENCIA 3 - 5 AÑOS" maxlength="44" aria-label="Título de la imagen de asistencia" placeholder="Ej: Asistencia 3 - 5 años" />
