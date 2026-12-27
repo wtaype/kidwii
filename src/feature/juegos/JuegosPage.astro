@@ -1,8 +1,295 @@
 ---
-// src/feature/juegos/JuegosPage.astro (Stub Fase 2 — se implementa en Fase 4B)
+// src/feature/juegos/JuegosPage.astro
+// Juegos bíblicos, versículo, ¿Quién soy?, cronómetro, rompe hielo y banco de preguntas (0 lecturas Firestore)
 ---
-<section class="kw-panel kw-stub">
-  <span class="kw-stub-ico"><i class="fa-solid fa-gamepad" aria-hidden="true"></i></span>
-  <h2>Juegos · Próximamente Fase 4B</h2>
-  <p class="kw-tiny-lbl">Trivia, Memoriza el Versículo, ¿Quién soy?, Cronómetro y Rompe Hielo.</p>
+
+<section class="kw-juegos-view" aria-label="Juegos, preguntas y rompe hielo">
+  <div class="kw-bento-2">
+    <!-- 1. Trivia Bíblica (24 preguntas) -->
+    <article class="kw-panel">
+      <header class="kw-panel-head">
+        <div class="kw-ph-left">
+          <i class="fa-solid fa-trophy kw-ph-ico is-sun" aria-hidden="true"></i>
+          <h2>Trivia Bíblica</h2>
+        </div>
+        <div class="kw-ph-right">
+          <div class="kw-pill-strip" id="triviaAgeGroup">
+            <button type="button" class="kw-mini-pill is-active" data-trivia-age="3-5" title="3–5 años">Fácil</button>
+            <button type="button" class="kw-mini-pill" data-trivia-age="6-8" title="6–8 años">Medio</button>
+            <button type="button" class="kw-mini-pill" data-trivia-age="9-12" title="9–12 años">Difícil</button>
+          </div>
+          <span class="kw-score-pill" title="Aciertos acumulados">
+            <i class="fa-solid fa-star" aria-hidden="true"></i>
+            <strong id="triviaScore">0</strong>
+          </span>
+        </div>
+      </header>
+      <div class="kw-panel-body">
+        <div class="kw-between">
+          <span class="kw-tiny-lbl" id="triviaStep">Pregunta 1 de 8</span>
+          <div class="kw-inline-btns">
+            <button type="button" class="kw-xs-btn" id="btnTriviaShuffle" title="Pregunta al azar" aria-label="Pregunta al azar">
+              <i class="fa-solid fa-shuffle" aria-hidden="true"></i>
+            </button>
+            <button type="button" class="kw-xs-btn" id="btnTriviaCopy" title="Copiar pregunta" aria-label="Copiar pregunta">
+              <i class="fa-solid fa-copy" aria-hidden="true"></i>
+            </button>
+            <button type="button" class="kw-xs-btn" id="btnTriviaPresent" title="Presentar en grande" aria-label="Presentar en grande">
+              <i class="fa-solid fa-expand" aria-hidden="true"></i>
+            </button>
+          </div>
+        </div>
+        <h3 class="kw-trivia-q" id="triviaQuestion"></h3>
+        <div class="kw-trivia-opts" id="triviaOptions"></div>
+        <p class="kw-trivia-fb is-hidden" id="triviaFeedback"></p>
+        <div class="kw-between">
+          <button type="button" class="kw-btn kw-btn-soft" id="btnTriviaReset">
+            <i class="fa-solid fa-rotate-right" aria-hidden="true"></i> Reiniciar
+          </button>
+          <button type="button" class="kw-btn kw-btn-primary is-hidden" id="btnTriviaNext">
+            Siguiente <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
+          </button>
+        </div>
+      </div>
+    </article>
+
+    <!-- 2. Memoriza el Versículo -->
+    <article class="kw-panel">
+      <header class="kw-panel-head">
+        <div class="kw-ph-left">
+          <i class="fa-solid fa-book-bible kw-ph-ico is-mint" aria-hidden="true"></i>
+          <h2>Memoriza el Versículo</h2>
+        </div>
+        <div class="kw-ph-right">
+          <button type="button" class="kw-xs-btn" id="btnVerseCopy" title="Copiar versículo" aria-label="Copiar versículo">
+            <i class="fa-solid fa-copy" aria-hidden="true"></i>
+          </button>
+          <button type="button" class="kw-xs-btn" id="btnVerseNext" title="Otro versículo" aria-label="Otro versículo">
+            <i class="fa-solid fa-shuffle" aria-hidden="true"></i>
+          </button>
+        </div>
+      </header>
+      <div class="kw-panel-body">
+        <div class="kw-verse-words" id="verseWords"></div>
+        <p class="kw-verse-ref" id="verseRef"></p>
+        <div class="kw-inline-btns">
+          <button type="button" class="kw-btn kw-btn-sun" id="btnVerseHideSome">
+            <i class="fa-solid fa-eye-slash" aria-hidden="true"></i> Ocultar 40%
+          </button>
+          <button type="button" class="kw-btn kw-btn-soft" id="btnVerseHideAll">Ocultar todo</button>
+          <button type="button" class="kw-btn kw-btn-mint" id="btnVerseShowAll">
+            <i class="fa-solid fa-eye" aria-hidden="true"></i> Mostrar
+          </button>
+        </div>
+      </div>
+    </article>
+
+    <!-- 3. ¿Quién soy? (12 personajes) -->
+    <article class="kw-panel">
+      <header class="kw-panel-head">
+        <div class="kw-ph-left">
+          <i class="fa-solid fa-masks-theater kw-ph-ico is-violet" aria-hidden="true"></i>
+          <h2>¿Quién soy?</h2>
+        </div>
+        <div class="kw-ph-right">
+          <div class="kw-pill-strip" id="charDiffGroup">
+            <button type="button" class="kw-mini-pill is-active" data-char-diff="all">Todos</button>
+            <button type="button" class="kw-mini-pill" data-char-diff="facil">Fácil</button>
+            <button type="button" class="kw-mini-pill" data-char-diff="medio">Medio</button>
+            <button type="button" class="kw-mini-pill" data-char-diff="dificil">Difícil</button>
+          </div>
+        </div>
+      </header>
+      <div class="kw-panel-body">
+        <div class="kw-between">
+          <span class="kw-tiny-lbl" id="charStep">Personaje 1 de 12</span>
+          <div class="kw-inline-btns">
+            <span class="kw-qdiff" id="charDiffBadge">Fácil</span>
+            <button type="button" class="kw-xs-btn" id="btnCharShuffle" title="Personaje al azar" aria-label="Personaje al azar">
+              <i class="fa-solid fa-shuffle" aria-hidden="true"></i>
+            </button>
+            <button type="button" class="kw-xs-btn" id="btnCharCopy" title="Copiar pistas" aria-label="Copiar pistas">
+              <i class="fa-solid fa-copy" aria-hidden="true"></i>
+            </button>
+            <button type="button" class="kw-xs-btn" id="btnCharPresent" title="Presentar en grande" aria-label="Presentar en grande">
+              <i class="fa-solid fa-expand" aria-hidden="true"></i>
+            </button>
+          </div>
+        </div>
+        <div class="kw-clues-list" id="charClues"></div>
+        <div class="kw-char-answer is-hidden" id="charAnswerBox">
+          <strong id="charAnswerName">Noé</strong>
+          <span id="charAnswerRef">Génesis 6:14</span>
+          <p id="charAnswerQ"></p>
+        </div>
+        <div class="kw-between kw-char-foot">
+          <div class="kw-inline-btns">
+            <button type="button" class="kw-btn kw-btn-sun" id="btnCharClue">
+              <i class="fa-solid fa-lightbulb" aria-hidden="true"></i> Otra pista
+            </button>
+            <button type="button" class="kw-btn kw-btn-mint" id="btnCharReveal">
+              <i class="fa-solid fa-eye" aria-hidden="true"></i> Ver respuesta
+            </button>
+          </div>
+          <div class="kw-inline-btns">
+            <button type="button" class="kw-xs-btn" id="btnCharPrev" aria-label="Personaje anterior">
+              <i class="fa-solid fa-chevron-left" aria-hidden="true"></i>
+            </button>
+            <button type="button" class="kw-xs-btn" id="btnCharNext" aria-label="Siguiente personaje">
+              <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+    </article>
+
+    <!-- 4. Cronómetro de Clase -->
+    <article class="kw-panel">
+      <header class="kw-panel-head">
+        <div class="kw-ph-left">
+          <i class="fa-solid fa-stopwatch kw-ph-ico" aria-hidden="true"></i>
+          <h2>Cronómetro de Clase</h2>
+        </div>
+        <div class="kw-ph-right">
+          <div class="kw-pill-strip">
+            <button type="button" class="kw-mini-pill" data-timer-min="2" data-timer-lbl="Rompe hielo">2m</button>
+            <button type="button" class="kw-mini-pill is-active" data-timer-min="5" data-timer-lbl="Dinámica">5m</button>
+            <button type="button" class="kw-mini-pill" data-timer-min="10" data-timer-lbl="Manualidad">10m</button>
+            <button type="button" class="kw-mini-pill" data-timer-min="15" data-timer-lbl="Enseñanza">15m</button>
+          </div>
+        </div>
+      </header>
+      <div class="kw-panel-body kw-timer-row">
+        <div class="kw-timer-ring-wrap">
+          <svg class="kw-timer-svg" viewBox="0 0 160 160" aria-hidden="true">
+            <circle class="kw-ring-bg" cx="80" cy="80" r="68"></circle>
+            <circle class="kw-ring-fg" id="timerRingFg" cx="80" cy="80" r="68" stroke-dasharray="427.26" stroke-dashoffset="0"></circle>
+          </svg>
+          <div class="kw-timer-readout">
+            <strong id="timerDisplay">05:00</strong>
+            <span id="timerLabel">Dinámica</span>
+          </div>
+        </div>
+        <div class="kw-timer-side">
+          <div class="kw-inline-btns">
+            <input type="number" id="inpCustomMin" class="kw-inp-num" min="1" max="90" value="5" aria-label="Minutos personalizados" />
+            <button type="button" class="kw-btn kw-btn-soft" id="btnSetCustomMin">Fijar min</button>
+          </div>
+          <div class="kw-inline-btns">
+            <button type="button" class="kw-btn kw-btn-primary" id="btnTimerToggle">
+              <i class="fa-solid fa-play" aria-hidden="true"></i> <span>Iniciar</span>
+            </button>
+            <button type="button" class="kw-btn kw-btn-soft" id="btnTimerReset" aria-label="Reiniciar cronómetro">
+              <i class="fa-solid fa-rotate-left" aria-hidden="true"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+    </article>
+  </div>
+
+  <!-- 5. Rompe Hielo & Dinámicas (12 dinámicas) -->
+  <article class="kw-panel">
+    <header class="kw-panel-head">
+      <div class="kw-ph-left">
+        <i class="fa-solid fa-snowflake kw-ph-ico" aria-hidden="true"></i>
+        <h2>Rompe Hielo &amp; Dinámicas</h2>
+        <span class="kw-count-pill" id="iceCountPill">12 juegos</span>
+      </div>
+      <div class="kw-ph-right">
+        <button type="button" class="kw-chip-act is-sun" id="btnIceRandom">
+          <i class="fa-solid fa-dice" aria-hidden="true"></i> Elegir al azar
+        </button>
+      </div>
+    </header>
+    <div class="kw-panel-body">
+      <div class="kw-j-filter">
+        <div class="kw-j-pills kw-scroll-pills" id="iceFilterPills">
+          <button type="button" class="kw-pill is-active" data-ice-type="all">Todas</button>
+          <button type="button" class="kw-pill" data-ice-type="circulo"><i class="fa-solid fa-comments" aria-hidden="true"></i> En círculo</button>
+          <button type="button" class="kw-pill" data-ice-type="movimiento"><i class="fa-solid fa-bolt" aria-hidden="true"></i> Movimiento</button>
+          <button type="button" class="kw-pill" data-ice-type="equipos"><i class="fa-solid fa-people-group" aria-hidden="true"></i> Equipos</button>
+          <button type="button" class="kw-pill" data-ice-type="mimica"><i class="fa-solid fa-hand" aria-hidden="true"></i> Mímica</button>
+          <button type="button" class="kw-pill" data-ice-type="preguntas"><i class="fa-solid fa-face-smile" aria-hidden="true"></i> Preguntas</button>
+        </div>
+        <div class="kw-j-tools">
+          <select id="selIceDiff" class="kw-j-select" aria-label="Filtrar por dificultad">
+            <option value="all">Cualquier nivel</option>
+            <option value="facil">Fácil (3–5)</option>
+            <option value="medio">Medio (6–8)</option>
+            <option value="dificil">Difícil (9–12)</option>
+          </select>
+          <div class="kw-search-box kw-search-sm">
+            <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+            <input type="search" id="inpIceSearch" placeholder="Buscar dinámica..." aria-label="Buscar dinámica" />
+          </div>
+        </div>
+      </div>
+      <div class="kw-ice-grid" id="iceGrid"></div>
+    </div>
+  </article>
+
+  <!-- 6. Banco de Preguntas (24 preguntas filtrables) -->
+  <article class="kw-panel">
+    <header class="kw-panel-head">
+      <div class="kw-ph-left">
+        <i class="fa-solid fa-list-check kw-ph-ico is-mint" aria-hidden="true"></i>
+        <h2>Banco de Preguntas</h2>
+        <span class="kw-count-pill" id="bankCountPill">24 preguntas</span>
+      </div>
+      <div class="kw-ph-right">
+        <button type="button" class="kw-chip-act" id="btnBankToggleAns">
+          <i class="fa-solid fa-eye" aria-hidden="true"></i> <span id="lblBankAns">Ver respuestas</span>
+        </button>
+      </div>
+    </header>
+    <div class="kw-panel-body">
+      <div class="kw-j-filter">
+        <div class="kw-j-pills kw-scroll-pills" id="bankDiffPills">
+          <button type="button" class="kw-pill is-active" data-bank-diff="all">Todas</button>
+          <button type="button" class="kw-pill" data-bank-diff="3-5">Fácil (3–5)</button>
+          <button type="button" class="kw-pill" data-bank-diff="6-8">Medio (6–8)</button>
+          <button type="button" class="kw-pill" data-bank-diff="9-12">Difícil (9–12)</button>
+        </div>
+        <div class="kw-j-tools">
+          <div class="kw-search-box kw-search-sm">
+            <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+            <input type="search" id="inpBankSearch" placeholder="Buscar personaje o tema..." aria-label="Buscar pregunta" />
+          </div>
+        </div>
+      </div>
+      <div class="kw-bank-grid" id="bankGrid"></div>
+    </div>
+  </article>
+
+  <!-- Modal Presentación en grande (usa kw:escape global de principal.js) -->
+  <div class="wii-modal-backdrop is-hidden" id="gamePresentOverlay" role="dialog" aria-modal="true" aria-label="Presentación en clase">
+    <div class="kw-panel kw-present-modal">
+      <header class="kw-panel-head">
+        <div class="kw-ph-left">
+          <i class="fa-solid fa-bullhorn kw-ph-ico is-sun" aria-hidden="true"></i>
+          <h2 id="gpTag">Pregunta en clase</h2>
+        </div>
+        <div class="kw-ph-right">
+          <button type="button" class="kw-chip-act" id="btnGpCopy">
+            <i class="fa-solid fa-copy" aria-hidden="true"></i> <span>Copiar</span>
+          </button>
+          <button type="button" class="kw-xs-btn" id="btnGpClose" aria-label="Cerrar presentación">
+            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+          </button>
+        </div>
+      </header>
+      <div class="kw-present-body">
+        <h3 id="gpMainText"></h3>
+        <div class="kw-present-extra" id="gpExtra"></div>
+        <div class="kw-present-ans is-hidden" id="gpAnsBox"></div>
+        <div class="kw-inline-btns">
+          <button type="button" class="kw-btn kw-btn-mint is-hidden" id="btnGpReveal">
+            <i class="fa-solid fa-eye" aria-hidden="true"></i> Revelar respuesta
+          </button>
+          <button type="button" class="kw-btn kw-btn-soft" id="btnGpDone">Cerrar</button>
+        </div>
+      </div>
+    </div>
+  </div>
 </section>

@@ -1,10 +1,84 @@
 ---
-// src/feature/musica/MusicaPage.astro (Stub Fase 2 — se implementa en Fase 4C)
+// src/feature/musica/MusicaPage.astro
+// Reproductor continuo (0 bytes MP3 y 0 KB JS al cargar /, audio persistente al cambiar de ruta)
 import { leerPistasMusica } from '@semillas/media.server.js';
+
 const tracks = leerPistasMusica();
+const countAlabanza = tracks.filter((t) => t.category === 'alabanza').length;
+const countAcustico = tracks.filter((t) => t.category === 'acustico').length;
+const countLofi = tracks.filter((t) => t.category === 'lofi').length;
 ---
-<section class="kw-panel kw-stub">
-  <span class="kw-stub-ico"><i class="fa-solid fa-music" aria-hidden="true"></i></span>
-  <h2>Música · Próximamente Fase 4C</h2>
-  <p class="kw-tiny-lbl">{tracks.length} pistas listas en public/repowii/lista/.</p>
+
+<section class="kw-mus-view" aria-label="Música de alabanza y calma">
+  <article class="kw-panel kw-music-panel">
+    <div class="kw-mus-hero">
+      <div class="kw-mus-top">
+        <div class="kw-mus-cover" aria-hidden="true">
+          <div class="kw-eq" id="musEq"><span></span><span></span><span></span><span></span></div>
+        </div>
+        <div class="kw-mus-meta">
+          <span class="kw-mus-cat" id="musNowCat">Alabanza</span>
+          <h2 id="musNowTitle">{tracks[0]?.title ?? 'Sin pistas'}</h2>
+          <p id="musNowArtist">{tracks[0]?.artist ?? 'Coloca archivos .mp3 en public/repowii/lista/'}</p>
+        </div>
+        <button type="button" class="kw-round-glass" id="btnMusLikeHero" aria-label="Me gusta" title="Me gusta">
+          <i class="fa-regular fa-heart" id="icoMusLikeHero" aria-hidden="true"></i>
+        </button>
+      </div>
+
+      <div class="kw-mus-prog">
+        <span id="musTimeCur">0:00</span>
+        <input type="range" id="musSeek" class="kw-range" min="0" max="100" value="0" step="0.1" aria-label="Progreso" />
+        <span id="musTimeDur">0:00</span>
+      </div>
+
+      <div class="kw-mus-controls">
+        <div class="kw-mus-transport">
+          <button type="button" class="kw-round-glass" id="btnMusShuffle" aria-label="Aleatorio" title="Aleatorio">
+            <i class="fa-solid fa-shuffle" aria-hidden="true"></i>
+          </button>
+          <button type="button" class="kw-round-glass" id="btnMusPrev" aria-label="Anterior" title="Anterior">
+            <i class="fa-solid fa-backward-step" aria-hidden="true"></i>
+          </button>
+          <button type="button" class="kw-play-big" id="btnMusPlay" aria-label="Reproducir o pausar" title="Reproducir o pausar">
+            <i class="fa-solid fa-play" id="icoMusPlay" aria-hidden="true"></i>
+          </button>
+          <button type="button" class="kw-round-glass" id="btnMusNext" aria-label="Siguiente" title="Siguiente">
+            <i class="fa-solid fa-forward-step" aria-hidden="true"></i>
+          </button>
+          <button type="button" class="kw-round-glass is-active" id="btnMusRepeat" aria-label="Repetir lista" title="Repetir lista">
+            <i class="fa-solid fa-repeat" aria-hidden="true"></i>
+          </button>
+        </div>
+        <div class="kw-mus-vol">
+          <button type="button" class="kw-round-glass kw-vol-ico" id="btnMusMute" aria-label="Silenciar" title="Silenciar">
+            <i class="fa-solid fa-volume-high" id="icoMusMute" aria-hidden="true"></i>
+          </button>
+          <input type="range" id="musVol" class="kw-range" min="0" max="1" step="0.01" value="0.65" aria-label="Volumen" />
+          <span id="musVolPct">65%</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="kw-panel-body">
+      <div class="kw-m-filter">
+        <div class="kw-m-pills kw-scroll-pills" id="musFilterPills">
+          <button type="button" class="kw-pill is-active" data-mus-cat="all">Todo ({tracks.length})</button>
+          <button type="button" class="kw-pill" data-mus-cat="likes">
+            <i class="fa-solid fa-heart" aria-hidden="true"></i> Likes (<span id="musLikesCount">0</span>)
+          </button>
+          <button type="button" class="kw-pill" data-mus-cat="alabanza">Alabanza ({countAlabanza})</button>
+          <button type="button" class="kw-pill" data-mus-cat="acustico">Acústico ({countAcustico})</button>
+          <button type="button" class="kw-pill" data-mus-cat="lofi">Lofi ({countLofi})</button>
+        </div>
+        <div class="kw-search-box kw-search-sm">
+          <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+          <input type="search" id="inpMusSearch" placeholder="Buscar canción..." aria-label="Buscar canción" />
+        </div>
+      </div>
+      <div class="kw-track-grid" id="musTrackGrid"></div>
+    </div>
+  </article>
+
+  <script type="application/json" id="kwTracksData" set:html={JSON.stringify(tracks)}></script>
 </section>

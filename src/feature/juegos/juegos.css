@@ -1,1 +1,231 @@
-/* src/feature/juegos/juegos.css — Fase 4B */
+/* src/feature/juegos/juegos.css — Estilos aislados de /juegos */
+
+.kw-juegos-view { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.kw-juegos-view .kw-panel-head { min-height: 50px; padding: 9px 14px; }
+.kw-juegos-view .kw-pill-strip { height: 30px; padding: 2px; align-items: center; }
+.kw-juegos-view .kw-mini-pill { height: 100%; padding: 0 10px; line-height: 1; font-family: var(--ff_P); }
+
+.kw-bento-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+
+.kw-score-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 9999px;
+  background: var(--kw-sun-soft);
+  color: var(--kw-sun-hv);
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+:root[data-theme="noche"] .kw-score-pill { color: var(--kw-sun); }
+
+/* ── Trivia ───────────────────────────────────────────────────────────────── */
+.kw-trivia-q { font-size: 0.96rem; font-weight: 700; color: var(--tx1); line-height: 1.38; }
+.kw-trivia-opts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+.kw-trivia-opt {
+  border: 1px solid var(--border);
+  background: var(--inp);
+  color: var(--tx1);
+  border-radius: 0.9vh;
+  padding: 9px 11px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  font-family: var(--ff_P);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color var(--tr_f), background var(--tr_f);
+}
+.kw-trivia-opt:hover:not(:disabled) { border-color: var(--mco); }
+.kw-trivia-opt.is-right { background: var(--kw-mint-soft); border-color: var(--kw-mint); color: #065f46; }
+.kw-trivia-opt.is-wrong { background: var(--kw-coral-soft); border-color: var(--kw-coral); color: #9f1239; }
+:root[data-theme="noche"] .kw-trivia-opt.is-right { color: #6ee7b7; }
+:root[data-theme="noche"] .kw-trivia-opt.is-wrong { color: #fda4af; }
+.kw-trivia-fb {
+  font-size: 0.79rem;
+  font-weight: 600;
+  padding: 7px 10px;
+  border-radius: 0.8vh;
+  background: var(--inp);
+  border-left: 3px solid var(--kw-sky);
+  color: var(--tx1);
+}
+
+/* ── Memoriza el Versículo ────────────────────────────────────────────────── */
+.kw-verse-words {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-height: 92px;
+  align-content: flex-start;
+  padding: 10px;
+  border-radius: var(--kw-r);
+  background: var(--inp);
+  border: 1px solid var(--border);
+}
+.kw-word-chip {
+  border: 1px solid var(--border);
+  background: var(--wb);
+  color: var(--tx1);
+  border-radius: 0.8vh;
+  padding: 5px 10px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  font-family: var(--ff_P);
+  cursor: pointer;
+}
+.kw-word-chip.is-masked { background: var(--kw-sun-soft); border-color: var(--kw-sun); color: transparent; position: relative; }
+.kw-word-chip.is-masked::after { content: '???'; position: absolute; inset: 0; display: grid; place-items: center; color: var(--kw-sun-hv); font-size: 0.72rem; }
+:root[data-theme="noche"] .kw-word-chip.is-masked::after { color: var(--kw-sun); }
+.kw-verse-ref { font-size: 0.82rem; font-weight: 800; color: var(--txe); }
+
+/* ── ¿Quién soy? ──────────────────────────────────────────────────────────── */
+.kw-qdiff {
+  padding: 2px 8px;
+  border-radius: 9999px;
+  font-size: 0.65rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  background: var(--kw-mint-soft);
+  color: var(--success);
+}
+.kw-qdiff.is-medio, .kw-qdiff.is-6-8 { background: var(--kw-sun-soft); color: var(--kw-sun-hv); }
+.kw-qdiff.is-dificil, .kw-qdiff.is-9-12 { background: var(--kw-coral-soft); color: var(--kw-coral); }
+:root[data-theme="noche"] .kw-qdiff.is-medio,
+:root[data-theme="noche"] .kw-qdiff.is-6-8 { color: var(--kw-sun); }
+
+.kw-clues-list { display: flex; flex-direction: column; gap: 6px; }
+.kw-clue-item {
+  background: var(--inp);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--kw-violet);
+  border-radius: 1vh;
+  padding: 8px 10px;
+  font-size: 0.83rem;
+  color: var(--tx1);
+  line-height: 1.38;
+}
+.kw-clue-item strong { color: var(--kw-violet); margin-right: 4px; }
+.kw-char-answer {
+  background: var(--kw-mint-soft);
+  border: 1px solid var(--kw-mint);
+  border-radius: 1vh;
+  padding: 9px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.kw-char-answer strong { font-size: 1.05rem; color: var(--tx1); }
+.kw-char-answer span { font-size: 0.74rem; font-weight: 800; color: var(--txe); }
+.kw-char-answer p { font-size: 0.78rem; color: var(--tx2); }
+.kw-char-foot { flex-wrap: wrap; }
+
+/* ── Cronómetro circular ──────────────────────────────────────────────────── */
+.kw-timer-row { flex-direction: row; align-items: center; gap: 16px; flex-wrap: wrap; }
+.kw-timer-ring-wrap { position: relative; width: 136px; height: 136px; display: grid; place-items: center; flex-shrink: 0; }
+.kw-timer-svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+.kw-ring-bg { fill: none; stroke: var(--inp); stroke-width: 12; }
+.kw-ring-fg { fill: none; stroke: var(--kw-sky); stroke-width: 12; stroke-linecap: round; transition: stroke-dashoffset 0.35s linear; }
+.kw-ring-fg.is-done { stroke: var(--success); }
+.kw-timer-readout { position: absolute; text-align: center; line-height: 1.1; }
+.kw-timer-readout strong { display: block; font-size: 1.55rem; font-weight: 800; color: var(--tx1); font-variant-numeric: tabular-nums; }
+.kw-timer-readout span { font-size: 0.7rem; font-weight: 700; color: var(--tx3); }
+.kw-timer-side { display: flex; flex-direction: column; gap: 10px; flex: 1; }
+.kw-inp-num { width: 78px; text-align: center; font-weight: 700; }
+
+/* ── Filtros + Rompe Hielo + Banco ────────────────────────────────────────── */
+.kw-j-filter { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 12px; }
+.kw-j-pills { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; min-width: 0; }
+.kw-j-tools { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; flex-shrink: 0; margin-left: auto; }
+.kw-main .kw-j-select {
+  height: 34px;
+  padding: 0 28px 0 12px;
+  border-radius: 9999px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.kw-tag {
+  font-size: 0.67rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 9999px;
+  background: var(--bg-card);
+  color: var(--tx2);
+  border: 1px solid var(--border);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.kw-ice-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.kw-ice-card {
+  background: var(--inp);
+  border: 1px solid var(--border);
+  border-top: 3px solid var(--kw-sky);
+  border-radius: var(--kw-r);
+  padding: 11px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.kw-ice-card.is-movimiento { border-top-color: var(--kw-coral); }
+.kw-ice-card.is-equipos { border-top-color: var(--kw-sun); }
+.kw-ice-card.is-mimica { border-top-color: var(--kw-violet); }
+.kw-ice-card.is-preguntas { border-top-color: var(--kw-mint); }
+.kw-ice-card h3 { font-size: 0.88rem; font-weight: 800; color: var(--tx1); line-height: 1.25; }
+.kw-ice-card p { font-size: 0.77rem; color: var(--tx2); line-height: 1.42; flex: 1; }
+.kw-ice-q { font-size: 0.74rem; color: var(--txe); font-weight: 600; background: var(--bg-card); padding: 6px 8px; border-radius: 0.8vh; }
+.kw-ice-meta { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+
+.kw-bank-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+.kw-bank-card {
+  background: var(--inp);
+  border: 1px solid var(--border);
+  border-radius: var(--kw-r);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.kw-bank-card h3 { font-size: 0.84rem; font-weight: 700; color: var(--tx1); line-height: 1.35; flex: 1; }
+.kw-bank-ans { font-size: 0.77rem; font-weight: 700; color: var(--success); background: var(--kw-mint-soft); padding: 4px 8px; border-radius: 0.8vh; }
+.kw-j-empty { grid-column: 1 / -1; }
+
+/* ── Modal Presentación ───────────────────────────────────────────────────── */
+.kw-present-modal { width: min(680px, 95vw); max-height: 90dvh; }
+.kw-present-body { padding: 20px; display: flex; flex-direction: column; gap: 14px; text-align: center; align-items: center; overflow-y: auto; }
+.kw-present-body h3 { font-size: clamp(1.22rem, 3vw, 1.7rem); font-weight: 800; color: var(--tx1); line-height: 1.3; }
+.kw-present-extra { width: 100%; display: flex; flex-direction: column; gap: 8px; text-align: left; }
+.kw-present-ans {
+  width: 100%;
+  background: var(--kw-mint-soft);
+  border: 1.5px solid var(--kw-mint);
+  border-radius: 1.2vh;
+  padding: 12px 14px;
+  font-size: 1.02rem;
+  font-weight: 800;
+  color: var(--tx1);
+}
+
+/* ── Responsive ───────────────────────────────────────────────────────────── */
+@media (max-width: 1080px) {
+  .kw-bento-2 { grid-template-columns: 1fr; }
+  .kw-ice-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 680px) {
+  .kw-ice-grid, .kw-bank-grid { grid-template-columns: 1fr; }
+  .kw-j-tools { width: 100%; margin-left: 0; }
+  .kw-search-sm { flex: 1 1 auto; width: auto; min-width: 0; }
+  .kw-scroll-pills { flex-wrap: nowrap; overflow-x: auto; width: 100%; padding-bottom: 4px; scrollbar-width: none; }
+  .kw-scroll-pills::-webkit-scrollbar { display: none; }
+}
+@media (max-width: 500px) {
+  .kw-trivia-opts { grid-template-columns: 1fr; }
+  .kw-timer-row { justify-content: center; }
+  .kw-timer-side { align-items: center; width: 100%; }
+}
