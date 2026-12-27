@@ -1,0 +1,25 @@
+{
+  "name": "Kidswii · LCDP KIDS",
+  "short_name": "Kidswii",
+  "description": "Horarios, poster PNG con QR, asistencia, recursos, juegos, música y oración para iglesia infantil.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#071322",
+  "theme_color": "#0ea5e9",
+  "lang": "es",
+  "icons": [
+    {
+      "src": "/repowii/logo.jpg",
+      "sizes": "512x512",
+      "type": "image/jpeg",
+      "purpose": "any"
+    },
+    {
+      "src": "/favicon.ico",
+      "sizes": "48x48",
+      "type": "image/x-icon"
+    }
+  ]
+}
