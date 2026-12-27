@@ -21,8 +21,9 @@ const countLofi = tracks.filter((t) => t.category === 'lofi').length;
           <h2 id="musNowTitle">{tracks[0]?.title ?? 'Sin pistas'}</h2>
           <p id="musNowArtist">{tracks[0]?.artist ?? 'Coloca archivos .mp3 en public/repowii/lista/'}</p>
         </div>
-        <button type="button" class="kw-round-glass" id="btnMusLikeHero" aria-label="Me gusta" title="Me gusta">
+        <button type="button" class="kw-round-glass kw-hero-like" id="btnMusLikeHero" aria-label="Me gusta" title="Me gusta">
           <i class="fa-regular fa-heart" id="icoMusLikeHero" aria-hidden="true"></i>
+          <span id="cntMusLikeHero">0</span>
         </button>
       </div>
 

@@ -52,6 +52,8 @@ export const STORAGE_KEYS = {
   musicaLikes: 'kw_music_likes_v1',
   triviaScore: 'kw_trivia_score_v1',
   posterPrefs: 'kw_poster_prefs_v1',
+  likesCache: 'kw_likes_cache_v1',
+  likesMios: 'kw_likes_mios_v1',
   pinDesbloqueado: 'kw_pin_ok_v1'
 };
 

@@ -111,6 +111,8 @@ export function tiempoRelativo(ts) {
 // ── Normalización segura para savels (Firestore Timestamp -> ms) ─────────────
 function serializarDoc(data) {
   if (!data || typeof data !== 'object') return data;
+  if (typeof data.toMillis === 'function') return data.toMillis();
+  if (Array.isArray(data)) return data.map((x) => serializarDoc(x));
   const out = {};
   for (const [k, v] of Object.entries(data)) {
     if (v && typeof v === 'object' && typeof v.toMillis === 'function') out[k] = v.toMillis();

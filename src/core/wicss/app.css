@@ -778,6 +778,39 @@ html.kw-collapsed .kw-sync-pill { width: 32px; margin: 0 auto; }
 .kw-skel-stack { display: flex; flex-direction: column; gap: 8px; padding: 8px 12px 12px; }
 @keyframes kwSkel { 100% { transform: translateX(100%); } }
 
+/* ── Pill universal de Likes en tiempo real (Juegos, Oración, Música, Recursos) */
+.kw-like-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 26px;
+  min-width: 44px;
+  padding: 0 9px;
+  border-radius: 9999px;
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+  color: var(--tx2);
+  font-size: 0.72rem;
+  font-weight: 700;
+  font-family: var(--ff_P);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  cursor: pointer;
+  flex-shrink: 0;
+  white-space: nowrap;
+  transition: transform var(--tr_f), border-color var(--tr_f), color var(--tr_f), background var(--tr_f);
+}
+.kw-like-pill:hover { border-color: var(--kw-coral); color: var(--kw-coral); }
+.kw-like-pill:active { transform: scale(0.92); }
+.kw-like-pill.is-liked {
+  background: var(--kw-coral-soft);
+  border-color: var(--kw-coral);
+  color: var(--kw-coral);
+}
+.kw-like-pill.is-pop i { animation: kwLikePop 0.28s cubic-bezier(0.34, 1.56, 0.64, 1); }
+@keyframes kwLikePop { 0% { transform: scale(0.8); } 60% { transform: scale(1.28); } 100% { transform: scale(1); } }
+
 /* ── Ajuste de wiGaleria (sin exceso de padding/margin lateral en PC y móvil) */
 #wi_img_modal .modalBody.wim_body {
   width: calc(100% - 12px) !important;

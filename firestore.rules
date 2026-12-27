@@ -44,6 +44,16 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // 1b. Contadores globales de likes (1 solo documento para Juegos, Citas, Música y Recursos)
+    match /kidswii/likes {
+      allow read: if true;
+      allow create, update: if request.resource.data.keys().hasOnly(['conteos', 'actualizado'])
+        && request.resource.data.conteos is map
+        && request.resource.data.conteos.size() <= 500
+        && request.resource.data.actualizado == request.time;
+      allow delete: if false;
+    }
+
     // 2. Horarios y asistencias mensuales (ID obligatorio YYYY-MM)
     match /horarios/{mesId} {
       allow read: if true;

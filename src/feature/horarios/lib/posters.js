@@ -55,7 +55,16 @@ export async function initPosterQr(url, onLoad) {
   } catch {}
 }
 
-export function renderPosterCanvas({ canvas, year, month, cols, services, getCell, parsePeople, theme, ratio, title }) {
+const POSTER_VERSES = [
+  '“Dejad a los niños venir a mí, y no se lo impidáis.” — Marcos 10:14',
+  '“Instruye al niño en su camino, y aun de viejo no se apartará.” — Proverbios 22:6',
+  '“El Señor es mi pastor; nada me faltará.” — Salmo 23:1',
+  '“Sé fuerte y valiente; el Señor tu Dios estará contigo.” — Josué 1:9',
+  '“Porque de los tales es el reino de los cielos.” — Mateo 19:14',
+  '“No nos cansemos de hacer el bien.” — Gálatas 6:9'
+];
+
+export function renderPosterCanvas({ canvas, year, month, cols, services, getCell, parsePeople, theme, ratio, title, ageLabel = '3–5 años' }) {
   if (!canvas) return;
   const isTall = ratio === 'tall';
   const W = isTall ? 1080 : 1920;
@@ -68,18 +77,18 @@ export function renderPosterCanvas({ canvas, year, month, cols, services, getCel
   const themes = {
     turnos: {
       bg: '#ffffff', headerBg: '#8ce4ff', satHeaderBg: '#c4b5fd', headerTx: '#0f172a',
-      border: '#1e293b', titleTx: '#0f172a', specBg: '#bcbcbc', satCellBg: '#f5f3ff',
-      tx: '#0f172a', mut: '#475569', srv: ['#bae6fd', '#fde68a', '#bbf7d0', '#e9d5ff']
+      border: '#1e293b', titleTx: '#0f172a', specBg: '#cbd5e1', satCellBg: '#f5f3ff',
+      tx: '#0f172a', mut: '#475569', accent: '#0284c7', srv: ['#bae6fd', '#fde68a', '#bbf7d0', '#e9d5ff']
     },
     img1: {
       bg: '#ffffff', headerBg: '#8ce4ff', satHeaderBg: '#c4b5fd', headerTx: '#0f172a',
-      border: '#111827', titleTx: '#000000', specBg: '#bcbcbc', satCellBg: '#f5f3ff',
-      tx: '#0f172a', mut: '#475569', srv: ['#ffc107', '#ffc107', '#ffc107', '#ffc107']
+      border: '#111827', titleTx: '#000000', specBg: '#cbd5e1', satCellBg: '#f5f3ff',
+      tx: '#0f172a', mut: '#475569', accent: '#0284c7', srv: ['#ffc107', '#ffc107', '#ffc107', '#ffc107']
     },
     pastel: {
       bg: '#fffdf9', headerBg: '#fbcfe8', satHeaderBg: '#ddd6fe', headerTx: '#1e293b',
       border: '#64748b', titleTx: '#1e293b', specBg: '#e2e8f0', satCellBg: '#f5f3ff',
-      tx: '#1e293b', mut: '#64748b', srv: ['#bae6fd', '#fef08a', '#bbf7d0', '#e9d5ff']
+      tx: '#1e293b', mut: '#64748b', accent: '#0ea5e9', srv: ['#bae6fd', '#fef08a', '#bbf7d0', '#e9d5ff']
     }
   };
   const t = themes[theme] || themes.turnos;
@@ -89,12 +98,12 @@ export function renderPosterCanvas({ canvas, year, month, cols, services, getCel
   ctx.fillRect(0, 0, W, H);
 
   const padX = isTall ? 38 : 48;
-  const topY = isTall ? 74 : 84;
-  const titleSize = isTall ? 52 : 66;
+  const topY = isTall ? 66 : 74;
+  const titleSize = isTall ? 50 : 64;
   ctx.font = `800 ${titleSize}px Poppins, sans-serif`;
 
-  const logoSize = _logoReady ? (isTall ? 74 : 86) : 0;
-  const logoGap = _logoReady ? (isTall ? 20 : 26) : 0;
+  const logoSize = _logoReady ? (isTall ? 72 : 82) : 0;
+  const logoGap = _logoReady ? (isTall ? 18 : 24) : 0;
   const maxTextW = W - padX * 2 - logoSize - logoGap;
   const measured = Math.min(ctx.measureText(fullTitle).width, maxTextW);
   const startX = W / 2 - (logoSize + logoGap + measured) / 2;
@@ -114,15 +123,15 @@ export function renderPosterCanvas({ canvas, year, month, cols, services, getCel
   ctx.fillText(fullTitle, textCenterX, topY, maxTextW);
 
   ctx.strokeStyle = t.titleTx;
-  ctx.lineWidth = isTall ? 5 : 6;
+  ctx.lineWidth = isTall ? 4 : 5;
   ctx.beginPath();
-  ctx.moveTo(startX + logoSize + logoGap, topY + titleSize * 0.56);
-  ctx.lineTo(startX + logoSize + logoGap + measured, topY + titleSize * 0.56);
+  ctx.moveTo(startX + logoSize + logoGap, topY + titleSize * 0.54);
+  ctx.lineTo(startX + logoSize + logoGap + measured, topY + titleSize * 0.54);
   ctx.stroke();
 
   const tx = padX;
-  const ty = isTall ? 152 : 162;
-  const qrZoneH = isTall ? 124 : 112;
+  const ty = isTall ? 156 : 168;
+  const qrZoneH = isTall ? 132 : 120;
   const tw = W - padX * 2;
   const th = H - ty - qrZoneH;
   const srvW = isTall ? 200 : 300;
@@ -135,9 +144,13 @@ export function renderPosterCanvas({ canvas, year, month, cols, services, getCel
   ctx.fillStyle = t.headerTx;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.font = `800 ${isTall ? 20 : 26}px Poppins, sans-serif`;
-  ctx.fillText(isTall ? 'Servicio/' : 'Servicio/ servidores', tx + srvW / 2, ty + headH / 2 - (isTall ? 12 : 0));
-  if (isTall) ctx.fillText('servidores', tx + srvW / 2, ty + headH / 2 + 14);
+  ctx.font = `800 ${isTall ? 20 : 25}px Poppins, sans-serif`;
+  if (isTall) {
+    ctx.fillText('Servicio /', tx + srvW / 2, ty + headH / 2 - 12);
+    ctx.fillText('Servidores', tx + srvW / 2, ty + headH / 2 + 14);
+  } else {
+    ctx.fillText('Servicio / Servidores', tx + srvW / 2, ty + headH / 2);
+  }
 
   cols.forEach((c, idx) => {
     const cx = tx + srvW + idx * dayW;
@@ -161,13 +174,14 @@ export function renderPosterCanvas({ canvas, year, month, cols, services, getCel
     ctx.fillRect(tx, ry, srvW, rowH);
     ctx.fillStyle = t.tx;
     ctx.textAlign = 'left';
-    ctx.textBaseline = 'top';
-    ctx.font = `800 ${isTall ? 24 : 33}px Poppins, sans-serif`;
+    ctx.textBaseline = 'middle';
+    const hasNight = /\(noche\)/i.test(srv.nombre);
     const mainLbl = srv.nombre.replace(/\s*\(noche\)/i, '');
-    ctx.fillText(mainLbl, tx + 20, ry + (isTall ? 20 : 22), srvW - 32);
-    if (/\(noche\)/i.test(srv.nombre)) {
-      ctx.font = `700 ${isTall ? 21 : 29}px Poppins, sans-serif`;
-      ctx.fillText('(noche)', tx + 20, ry + (isTall ? 54 : 62));
+    ctx.font = `800 ${isTall ? 24 : 32}px Poppins, sans-serif`;
+    ctx.fillText(mainLbl, tx + 22, ry + rowH / 2 + (hasNight ? (isTall ? -15 : -19) : 0), srvW - 34);
+    if (hasNight) {
+      ctx.font = `700 ${isTall ? 20 : 27}px Poppins, sans-serif`;
+      ctx.fillText('(noche)', tx + 22, ry + rowH / 2 + (isTall ? 15 : 19), srvW - 34);
     }
 
     cols.forEach((c, cIdx) => {
@@ -176,27 +190,60 @@ export function renderPosterCanvas({ canvas, year, month, cols, services, getCel
       if (cell.especial) {
         ctx.fillStyle = t.specBg;
         ctx.fillRect(cx, ry, dayW, rowH);
+        const bw = isTall ? 72 : 84;
+        const bh = isTall ? 20 : 23;
+        ctx.save();
+        rrect(ctx, cx + dayW - bw - 10, ry + 10, bw, bh, bh / 2);
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
+        ctx.fill();
+        ctx.restore();
+        ctx.fillStyle = '#ffffff';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.font = `700 ${isTall ? 10 : 12}px Poppins, sans-serif`;
+        ctx.fillText('ESPECIAL', cx + dayW - bw / 2 - 10, ry + 10 + bh / 2 + 0.5);
       } else if (c.isSat) {
         ctx.fillStyle = t.satCellBg;
         ctx.fillRect(cx, ry, dayW, rowH);
       }
 
       const people = parsePeople(cell.texto);
-      const maxLines = Math.max(people.length, 1);
-      const baseFont = isTall ? 22 : 28;
+      if (!people.length) {
+        ctx.fillStyle = 'rgba(100, 116, 139, 0.35)';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.font = `600 ${isTall ? 26 : 32}px Poppins, sans-serif`;
+        ctx.fillText('—', cx + dayW / 2, ry + rowH / 2);
+        return;
+      }
+
+      const maxLines = people.length;
+      const baseFont = isTall ? 22 : 27;
       const colScale = cols.length > 5 ? 0.78 : cols.length > 4 ? 0.88 : 1;
-      const lineH = Math.min((isTall ? 32 : 36) * colScale, (rowH - 28) / maxLines);
-      const fSize = Math.max(13, Math.round(Math.min(baseFont * colScale, lineH * 0.82)));
+      const padV = maxLines >= 5 ? 14 : 18;
+      const availH = rowH - padV * 2;
+      const lineH = Math.min((isTall ? 31 : 35) * colScale, availH / maxLines);
+      const fSize = Math.max(13, Math.round(Math.min(baseFont * colScale, lineH * 0.80)));
 
       ctx.textAlign = 'left';
       ctx.textBaseline = 'top';
       people.forEach((p, pi) => {
-        const py = ry + 16 + pi * lineH;
-        if (py > ry + rowH - 18) return;
+        const py = ry + padV + pi * lineH;
+        if (py > ry + rowH - 14) return;
         const label = p.isLeader ? `${p.name} (${p.role || 'Maestra'})` : p.name;
-        ctx.fillStyle = t.tx;
-        ctx.font = `${p.isLeader ? '600' : '400'} ${fSize}px Poppins, sans-serif`;
-        ctx.fillText(label, cx + 14, py, dayW - 22);
+        if (p.isLeader) {
+          ctx.fillStyle = t.accent;
+          ctx.beginPath();
+          ctx.arc(cx + 18, py + fSize * 0.56, isTall ? 4 : 4.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = t.tx;
+          ctx.font = `700 ${fSize}px Poppins, sans-serif`;
+          ctx.fillText(label, cx + 28, py, dayW - 38);
+        } else {
+          ctx.fillStyle = t.tx;
+          ctx.font = `400 ${fSize}px Poppins, sans-serif`;
+          ctx.fillText(label, cx + 16, py, dayW - 26);
+        }
       });
     });
   });
@@ -221,23 +268,30 @@ export function renderPosterCanvas({ canvas, year, month, cols, services, getCel
   }
   ctx.stroke();
 
-  const qrSize = isTall ? 90 : 80;
-  const qrX = tx + tw - qrSize - 4;
+  const qrSize = isTall ? 88 : 80;
+  const qrX = tx + tw - qrSize - 6;
   const qrY = ty + th + (qrZoneH - qrSize) / 2;
+  const qrCenterY = qrY + qrSize / 2;
+  const maxFootW = Math.max(200, qrX - 240 - tx);
 
+  // Pie de página en 2 líneas: info útil + frase bíblica (Marcos 10:14 en Diciembre)
+  const verseIdx = month === 11 ? 0 : (month % POSTER_VERSES.length);
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#334155';
+  ctx.font = `700 ${isTall ? 18 : 21}px Poppins, sans-serif`;
+  ctx.fillText(`${MESES_ES[month]} ${year}  ·  Servidores ${ageLabel}  ·  Horarios sujetos a coordinación`, tx, qrCenterY - 15, maxFootW);
   ctx.fillStyle = t.mut;
-  ctx.font = `600 ${isTall ? 20 : 22}px Poppins, sans-serif`;
-  ctx.fillText(`${MESES_ES[month]} ${year}  ·  Horarios sujetos a coordinación`, tx, qrY + qrSize / 2);
+  ctx.font = `italic 500 ${isTall ? 15 : 18}px Poppins, sans-serif`;
+  ctx.fillText(POSTER_VERSES[verseIdx], tx, qrCenterY + 15, maxFootW);
 
   ctx.textAlign = 'right';
   ctx.fillStyle = t.tx;
   ctx.font = `700 ${isTall ? 17 : 18}px Poppins, sans-serif`;
-  ctx.fillText('Ver horario en vivo', qrX - 16, qrY + qrSize / 2 - 11);
+  ctx.fillText('Ver horario en vivo', qrX - 18, qrCenterY - 11);
   ctx.fillStyle = t.mut;
   ctx.font = `500 ${isTall ? 14 : 16}px Poppins, sans-serif`;
-  ctx.fillText('Escanea el código QR', qrX - 16, qrY + qrSize / 2 + 12);
+  ctx.fillText('Escanea el código QR', qrX - 18, qrCenterY + 12);
 
   if (_qrCanvas) {
     ctx.save();

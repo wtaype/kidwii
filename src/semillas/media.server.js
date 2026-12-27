@@ -79,13 +79,25 @@ export function leerPistasMusica() {
 export function leerRecursosLocales() {
   return safeReadDir(RECURSOS_DIR)
     .filter((f) => RES_EXT.has(path.extname(f).toLowerCase()))
+    .sort((a, b) => a.localeCompare(b, 'es'))
     .map((file) => {
       const ext = path.extname(file).toLowerCase();
+      const base = path.basename(file, ext);
       const isPdf = ext === '.pdf';
       const isVid = VID_EXT.has(ext);
+      const isColor = /-color$/i.test(base);
+      const isPintar = /-pintar$/i.test(base);
+      const cleanBase = base.replace(/^\d+[-_]+/, '').replace(/-(color|pintar)$/i, '');
+      const rawTitle = cleanBase.replace(/[_-]+/g, ' ').trim();
+      const pretty = (rawTitle.charAt(0).toUpperCase() + rawTitle.slice(1).toLowerCase())
+        .replace(/\bjesus\b/gi, 'Jesús')
+        .replace(/\bvolvera\b/gi, 'volverá');
+      const titulo = isColor ? `${pretty} (A color)` : isPintar ? `${pretty} (Para pintar)` : formatTitle(file);
       return {
         codigo: `loc_${file.replace(/[^a-z0-9]+/gi, '_').toLowerCase()}`,
-        titulo: formatTitle(file),
+        parId: cleanBase,
+        modo: isColor ? 'color' : isPintar ? 'pintar' : '',
+        titulo,
         categoria: isPdf ? 'pdfs' : isVid ? 'videos' : 'pintar',
         edad: 'Todas',
         tipo: isPdf ? 'pdf' : isVid ? 'video' : 'imagen',
@@ -94,7 +106,9 @@ export function leerRecursosLocales() {
           ? 'PDF local en public/repowii/recursos/'
           : isVid
             ? 'Video local listo para proyectar en clase.'
-            : 'Lámina local lista para ver, descargar o imprimir.',
+            : isPintar
+              ? 'Lámina en blanco y negro lista para imprimir y colorear.'
+              : 'Lámina a color ideal para proyectar o usar de muestra en clase.',
         local: true
       };
     });

@@ -1,8 +1,8 @@
 // src/feature/musica/lib/player.js
 // Singleton continuo (0 KB en /, MediaSession nativo con barra de progreso y /musica?N autoplay)
-import { getls, savels } from '@widev/storage.js';
 import { Mensaje } from '@widev/mensajes.js';
-import { configurar, STORAGE_KEYS, HORAS_PERSIST, normalizarRuta, RUTAS } from '@semillas';
+import { configurar, normalizarRuta, RUTAS } from '@semillas';
+import { suscribirLikes, toggleLikeGlobal, hasLiked, getLikeCount } from '@servicios/likes.js';
 
 const $ = (id) => document.getElementById(id);
 const CAT_LBL = { alabanza: 'Alabanza', acustico: 'Acústico & Piano', lofi: 'Lofi & Calma' };
@@ -14,13 +14,20 @@ const state = {
   repAll: true,
   isPlaying: false,
   lastVol: 0.65,
-  likes: getls(STORAGE_KEYS.musicaLikes) || [],
+  likes: [],
   bound: false,
   lastMetaId: '',
   clearUnlocker: null,
+  unsubLikes: null,
   onSync: null,
   onTime: null
 };
+
+const musLikeKey = (trackId) => `mus_${trackId}`;
+const refreshLikesList = () => {
+  state.likes = state.tracks.filter((t) => hasLiked(musLikeKey(t.id))).map((t) => t.id);
+};
+export const getTrackLikeCount = (trackId) => getLikeCount(musLikeKey(trackId));
 
 const getAudio = () => $('kwAudio');
 const hasMS = () => typeof navigator !== 'undefined' && 'mediaSession' in navigator;
@@ -278,11 +285,7 @@ export function toggleRepeat() {
 
 export function toggleLike(trackId) {
   if (!trackId) return;
-  state.likes = state.likes.includes(trackId)
-    ? state.likes.filter((x) => x !== trackId)
-    : [...state.likes, trackId];
-  savels(STORAGE_KEYS.musicaLikes, state.likes, HORAS_PERSIST);
-  notifySync();
+  toggleLikeGlobal(musLikeKey(trackId));
 }
 
 export function attachView(tracks, { onSync, onTime }) {
@@ -292,6 +295,11 @@ export function attachView(tracks, { onSync, onTime }) {
   }
   state.onSync = onSync;
   state.onTime = onTime;
+  if (state.unsubLikes) { state.unsubLikes(); state.unsubLikes = null; }
+  state.unsubLikes = suscribirLikes(() => {
+    refreshLikesList();
+    state.onSync?.(state);
+  });
 
   const audio = getAudio();
   const reqNum = getParamTrackNumber();
@@ -325,6 +333,7 @@ export function attachView(tracks, { onSync, onTime }) {
     detach: () => {
       if (state.onSync === onSync) state.onSync = null;
       if (state.onTime === onTime) state.onTime = null;
+      if (state.unsubLikes) { state.unsubLikes(); state.unsubLikes = null; }
       syncMiniPlayer();
     }
   };

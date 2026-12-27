@@ -95,6 +95,20 @@
 .kw-round-glass:active { transform: scale(0.95); }
 .kw-round-glass.is-active { background: #fde047; border-color: #fde047; color: #0f172a; }
 .kw-round-glass.is-liked { background: var(--kw-coral); border-color: var(--kw-coral); color: #fff; }
+.kw-hero-like {
+  width: auto;
+  min-width: 54px;
+  padding: 0 12px;
+  border-radius: 9999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  font-family: var(--ff_P);
+  font-variant-numeric: tabular-nums;
+}
 .kw-play-big {
   width: 48px;
   height: 48px;
@@ -152,21 +166,7 @@
 .kw-cat-dot.is-acustico { background: var(--kw-sun); }
 .kw-cat-dot.is-lofi { background: var(--kw-mint); }
 
-.kw-track-like {
-  width: 30px;
-  height: 30px;
-  border-radius: 50%;
-  border: 1px solid var(--border);
-  background: var(--bg-card);
-  color: var(--tx3);
-  display: grid;
-  place-items: center;
-  font-size: 0.76rem;
-  cursor: pointer;
-  flex-shrink: 0;
-}
-.kw-track-like:hover { border-color: var(--kw-coral); color: var(--kw-coral); }
-.kw-track-like.is-liked { background: var(--kw-coral-soft); border-color: var(--kw-coral); color: var(--kw-coral); }
+.kw-track-like { min-width: 48px; }
 .kw-m-empty { grid-column: 1 / -1; }
 
 /* ── Responsive ───────────────────────────────────────────────────────────── */

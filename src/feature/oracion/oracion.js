@@ -1,11 +1,11 @@
 // src/feature/oracion/oracion.js
 // Muro de Oración en vivo (Firestore Read-Smart + limit 30 + increment atómico + citas locales)
 import { Mensaje } from '@widev/mensajes.js';
-import { wicopy } from '@widev/copy.js';
 import { getls, savels } from '@widev/storage.js';
 import { wiConfirmar } from '@widev/confirmar.js';
 import { COL_FIRESTORE, STORAGE_KEYS, HORAS_PERSIST } from '@semillas';
 import { P_LBL, Q_LBL, SUPPORT_QUOTES } from '@semillas/contenido.js';
+import { suscribirLikes, toggleLikeGlobal, getLikeCount, hasLiked } from '@servicios/likes.js';
 import {
   leerCacheLocal,
   guardarCacheLocal,
@@ -28,8 +28,8 @@ export function init() {
   let pFilter = 'all';
   let qFilter = 'all';
   let prayedMine = getls(STORAGE_KEYS.orandoMio) || [];
-  let quoteLikes = getls(STORAGE_KEYS.citasLikes) || [];
   let unsubOra = null;
+  let unsubLikes = null;
   let skelTimer = null;
   let vivo = true;
 
@@ -48,46 +48,39 @@ export function init() {
   };
   $('btnNextPromise')?.addEventListener('click', () => { pIdx++; renderPromise(); });
 
-  // ── Citas de apoyo ────────────────────────────────────────────────────────
+  // ── Citas de apoyo (likes globales en tiempo real via kidswii/likes) ──────
+  const citeKey = (ref) => `cit_${ref}`;
   const renderQuotes = () => {
     const grid = $('supportQuotesGrid');
-    const cnt = $('qLikesCount'); if (cnt) cnt.textContent = String(quoteLikes.length);
+    const likesCount = SUPPORT_QUOTES.filter((q) => hasLiked(citeKey(q.ref))).length;
+    const cnt = $('qLikesCount'); if (cnt) cnt.textContent = String(likesCount);
     if (!grid) return;
     const list = SUPPORT_QUOTES.filter((q) =>
-      qFilter === 'all' ? true : qFilter === 'likes' ? quoteLikes.includes(q.ref) : q.cat === qFilter
+      qFilter === 'all' ? true : qFilter === 'likes' ? hasLiked(citeKey(q.ref)) : q.cat === qFilter
     );
     if (!list.length) {
       grid.innerHTML = `<div class="kw-empty kw-o-empty">${qFilter === 'likes' ? 'Aún no tienes citas en Likes. Toca el corazón en tus favoritas.' : 'Sin citas en este filtro.'}</div>`;
       return;
     }
     grid.innerHTML = list.map((q) => {
-      const liked = quoteLikes.includes(q.ref);
+      const k = citeKey(q.ref);
+      const liked = hasLiked(k);
+      const count = getLikeCount(k);
       return `<article class="kw-quote-card">
         <div class="kw-between">
           <span class="kw-qtag">${Q_LBL[q.cat] || q.cat}</span>
-          <div class="kw-inline-btns">
-            <button type="button" class="kw-xs-btn kw-q-like${liked ? ' is-liked' : ''}" data-like-quote="${esc(q.ref)}" title="${liked ? 'Quitar de likes' : 'Dar like'}" aria-label="${liked ? 'Quitar de likes' : 'Dar like'}" aria-pressed="${liked}">
-              <i class="fa-${liked ? 'solid' : 'regular'} fa-heart" aria-hidden="true"></i>
-            </button>
-            <button type="button" class="kw-xs-btn" data-copy-quote="${esc(`“${q.text}” — ${q.ref}`)}" title="Copiar cita" aria-label="Copiar cita">
-              <i class="fa-solid fa-copy" aria-hidden="true"></i>
-            </button>
-          </div>
+          <button type="button" class="kw-like-pill${liked ? ' is-liked' : ''}" data-like-quote="${esc(q.ref)}" title="${liked ? 'Quitar me gusta' : 'Me gusta'}" aria-label="Me gusta" aria-pressed="${liked}">
+            <i class="fa-${liked ? 'solid' : 'regular'} fa-heart" aria-hidden="true"></i>
+            <span>${count}</span>
+          </button>
         </div>
         <blockquote>“${esc(q.text)}”</blockquote>
         <cite>${esc(q.ref)}</cite>
       </article>`;
     }).join('');
 
-    grid.querySelectorAll('[data-like-quote]').forEach((b) => b.addEventListener('click', () => {
-      const ref = b.getAttribute('data-like-quote') || '';
-      quoteLikes = quoteLikes.includes(ref) ? quoteLikes.filter((x) => x !== ref) : [...quoteLikes, ref];
-      savels(STORAGE_KEYS.citasLikes, quoteLikes, HORAS_PERSIST);
-      renderQuotes();
-    }));
-    grid.querySelectorAll('[data-copy-quote]').forEach((b) => b.addEventListener('click', () => {
-      wicopy(b.getAttribute('data-copy-quote') || '', b, '¡Copiada!');
-      Mensaje('Cita de apoyo copiada', 'success');
+    grid.querySelectorAll('[data-like-quote]').forEach((b) => b.addEventListener('click', async () => {
+      await toggleLikeGlobal(citeKey(b.getAttribute('data-like-quote') || ''));
     }));
   };
 
@@ -231,8 +224,8 @@ export function init() {
 
   // ── Arranque rápido 0ms + suscripción nube vía wiSmart ────────────────────
   renderPromise();
-  renderQuotes();
   renderPrayers();
+  unsubLikes = suscribirLikes(() => renderQuotes());
 
   if (sinCache) {
     skelTimer = window.setTimeout(() => {
@@ -267,6 +260,7 @@ export function init() {
   return () => {
     vivo = false;
     if (skelTimer) { clearTimeout(skelTimer); skelTimer = null; }
+    if (unsubLikes) { unsubLikes(); unsubLikes = null; }
     if (unsubOra) { unsubOra(); unsubOra = null; }
   };
 }

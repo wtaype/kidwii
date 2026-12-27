@@ -133,8 +133,9 @@ export function init() {
   };
 
   const getRelativeTag = (iso) => {
+    const now = new Date();
     const [y, m, d] = iso.split('-').map(Number);
-    const t0 = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime();
+    const t0 = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
     const t1 = new Date(y, m - 1, d).getTime();
     const diff = Math.round((t1 - t0) / 86400000);
     if (diff === 0) return { prefix: 'Hoy · ', badge: 'Hoy', isNext: true };
@@ -146,11 +147,18 @@ export function init() {
 
   const pickSmartIso = (cols) => {
     if (!cols.length) return isoDe(curYear, curMonth, 1);
-    if (mesClaveDe(curYear, curMonth) === currentMonthKey) {
-      const next = cols.find((c) => c.iso >= todayIso);
+    const now = new Date();
+    if (mesClaveDe(curYear, curMonth) === mesClaveDe(now.getFullYear(), now.getMonth())) {
+      const hoyIso = fechaIsoHoy(now);
+      const next = cols.find((c) => c.iso >= hoyIso);
       if (next) return next.iso;
     }
     return cols[0].iso;
+  };
+
+  const getAgeLabel = () => {
+    const m = String(inpAttTitle?.value || '').match(/(\d+)\s*[-–a]\s*(\d+)\s*a[ñn]os/i);
+    return m ? `${m[1]}–${m[2]} años` : '3–5 años';
   };
 
   const getCell = (dayIso, srvId) => {
@@ -222,7 +230,8 @@ export function init() {
         parsePeople,
         theme: posterTheme,
         ratio: posterRatio,
-        title: inpPosterTitle?.value || 'SERVICIO KIDS'
+        title: inpPosterTitle?.value || 'SERVICIO KIDS',
+        ageLabel: getAgeLabel()
       });
     });
   };
@@ -343,8 +352,7 @@ export function init() {
         onDone: () => { if (sinCacheReal && mesClaveDe(curYear, curMonth) === mk) renderAll(); }
       });
     } else {
-      // Con caché local -> wiSmart espera al 1er gesto (0 KB Firebase en 1er paint).
-      // Sin caché real -> arranca inmediato en idle para quitar el skeleton rápido.
+      // Tiempo real inmediato en segundo plano (sin bloquear 0ms del primer paint ni esperar clic en incógnito)
       programarEnSmart(async () => {
         if (mesClaveDe(curYear, curMonth) !== mk) return;
         const off = await suscribirDoc({
@@ -356,7 +364,7 @@ export function init() {
         if (mesClaveDe(curYear, curMonth) === mk) unsubMes = off;
         else off();
         if (sinCacheReal && mesClaveDe(curYear, curMonth) === mk) renderAll();
-      }, { inmediato: sinCacheReal });
+      }, { inmediato: true });
     }
   };
 
@@ -643,7 +651,7 @@ export function init() {
     schedulePosterDraw();
   }));
   inpPosterTitle?.addEventListener('input', () => { savePrefs(); schedulePosterDraw(); });
-  inpAttTitle?.addEventListener('input', () => { savePrefs(); scheduleAttDraw(); });
+  inpAttTitle?.addEventListener('input', () => { savePrefs(); scheduleAttDraw(); schedulePosterDraw(); });
 
   // Vista ampliada con wiGaleria (zoom clic/rueda, paneo táctil y teclado +/-/0/Esc)
   const bindCanvasZoom = (canvasId, imgId, selector, getAlt) => {
@@ -759,8 +767,15 @@ export function init() {
     return `${String(Math.floor(t / 3600)).padStart(2, '0')}:${String(Math.floor((t % 3600) / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
   };
 
+  let lastDayIso = todayIso;
   const tickKeeper = () => {
     const now = new Date();
+    const nowIso = fechaIsoHoy(now);
+    if (nowIso !== lastDayIso) {
+      lastDayIso = nowIso;
+      selectedIso = pickSmartIso(getActiveCols());
+      if (document.activeElement?.tagName !== 'TEXTAREA') renderAll();
+    }
     const st = new Date(keeperStart);
     const elS = $('kpStart');
     const elE = $('kpElapsed');

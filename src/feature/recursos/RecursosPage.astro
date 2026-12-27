@@ -1,121 +1,234 @@
 ---
 // src/feature/recursos/RecursosPage.astro
-// Recursos para maestros (media.server.js + Firestore camelCase + vista previa rápida)
+// Showcase con carrusel overlay (A color / Para pintar) + Lista escalable (láminas, PDFs, videos y enlaces)
 import { leerRecursosLocales } from '@semillas/media.server.js';
-import { SEED_RESOURCES } from '@semillas/contenido.js';
+import { LAMINAS_META, RECURSOS_EXTRA, CATEGORIAS_RESUMEN } from '@semillas/recursos.js';
 
-const localResources = leerRecursosLocales();
-const initialCount = localResources.length + SEED_RESOURCES.length;
+const rawLocal = leerRecursosLocales();
+
+// Agrupar pares color/pintar en 1 solo ítem con 2 slides + aplicar títulos/edades de semillas/recursos.js
+const pairMap = new Map();
+const localGrouped = [];
+for (const r of rawLocal) {
+  const meta = r.parId ? LAMINAS_META[r.parId] : null;
+  if (r.parId && (r.modo === 'color' || r.modo === 'pintar')) {
+    let entry = pairMap.get(r.parId);
+    if (!entry) {
+      const cleanTitle = meta?.titulo || r.titulo.replace(/\s*\((A color|Para pintar)\)$/i, '');
+      entry = {
+        codigo: `par_${r.parId}`,
+        titulo: cleanTitle,
+        categoria: 'pintar',
+        edad: meta?.edad || 'Todas',
+        tipo: 'imagen',
+        url: r.url,
+        local: true,
+        slides: []
+      };
+      pairMap.set(r.parId, entry);
+      localGrouped.push(entry);
+    }
+    entry.slides.push({
+      url: r.url,
+      label: r.modo === 'pintar' ? 'Para pintar' : 'A color',
+      modo: r.modo
+    });
+    entry.slides.sort((a, b) => (a.modo === 'color' ? 0 : 1) - (b.modo === 'color' ? 0 : 1));
+    entry.url = entry.slides[0].url;
+  } else {
+    localGrouped.push({
+      ...r,
+      titulo: meta?.titulo || r.titulo,
+      edad: meta?.edad || r.edad || 'Todas',
+      slides: r.tipo === 'imagen' && r.url ? [{ url: r.url, label: 'Imagen', modo: 'color' }] : []
+    });
+  }
+}
+
+// Sumar recursos extra declarados en src/semillas/recursos.js
+const extraItems = RECURSOS_EXTRA.map((x) => ({
+  ...x,
+  edad: x.edad || 'Todas',
+  tipo: x.categoria === 'pdfs' ? 'pdf' : x.categoria === 'videos' ? 'video' : x.categoria === 'pintar' ? 'imagen' : 'enlace',
+  slides: x.categoria === 'pintar' && x.url ? [{ url: x.url, label: 'Imagen', modo: 'color' }] : []
+}));
+
+const seedItems = [...localGrouped, ...extraItems];
+const first = seedItems[0] || null;
+const firstSlide = first?.slides?.[0] || null;
 ---
 
 <section class="kw-rec-view" aria-label="Recursos para maestros">
-  <div class="kw-panel">
+  <!-- Formulario desplegable (+ Agregar video, PDF, imagen o enlace en la nube) -->
+  <form class="kw-panel kw-inline-form is-hidden" id="resForm">
     <header class="kw-panel-head">
       <div class="kw-ph-left">
-        <i class="fa-solid fa-chalkboard-user kw-ph-ico is-mint" aria-hidden="true"></i>
-        <h2>Recursos para Maestros</h2>
-        <span class="kw-count-pill" id="resCountPill">{initialCount} items</span>
+        <i class="fa-solid fa-plus kw-ph-ico is-mint" aria-hidden="true"></i>
+        <h2>Agregar recurso</h2>
       </div>
-      <div class="kw-ph-right">
-        <button type="button" class="kw-chip-act is-primary" id="btnToggleResForm">
-          <i class="fa-solid fa-plus" aria-hidden="true"></i>
-          <span>Agregar</span>
-        </button>
-      </div>
+      <button type="button" class="kw-xs-btn" id="btnCancelRes" aria-label="Cerrar formulario">
+        <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+      </button>
     </header>
-
-    <div class="kw-panel-body">
-      <form class="kw-inline-form is-hidden" id="resForm">
-        <div class="kw-form-grid">
-          <div class="kw-field">
-            <label for="resTitle">Título</label>
-            <input type="text" id="resTitle" placeholder="Ej. Lámina Noé y el arca (PDF o imagen)" required maxlength="100" />
-          </div>
-          <div class="kw-field">
-            <label for="resCat">Tipo de recurso</label>
-            <select id="resCat">
-              <option value="pintar">Para pintar (imagen)</option>
-              <option value="pdfs">PDF y guía</option>
-              <option value="videos">Video</option>
-              <option value="referencias">Referencia / enlace</option>
-            </select>
-          </div>
-          <div class="kw-field">
-            <label for="resAge">Edad</label>
-            <select id="resAge">
-              <option value="Todas" selected>Todas</option>
-              <option value="3–5">3–5 años</option>
-              <option value="6–8">6–8 años</option>
-              <option value="9–12">9–12 años</option>
-            </select>
-          </div>
-          <div class="kw-field">
-            <label for="resUrl">Enlace (Drive, YouTube, Pinterest, PDF...)</label>
-            <input type="url" id="resUrl" placeholder="https://..." />
-          </div>
+    <div class="kw-form-body">
+      <div class="kw-form-grid">
+        <div class="kw-field">
+          <label for="resTitle">Título</label>
+          <input type="text" id="resTitle" placeholder="Ej. Video historia de Noé o PDF Salmo 23" required maxlength="100" />
         </div>
         <div class="kw-field">
-          <label for="resDesc">Nota rápida para el maestro/a</label>
-          <textarea id="resDesc" rows="2" maxlength="320" placeholder="Materiales, duración o cómo usarlo en clase..."></textarea>
+          <label for="resCat">Tipo de recurso</label>
+          <select id="resCat">
+            <option value="pintar">Para pintar (imagen)</option>
+            <option value="pdfs">PDF y guía</option>
+            <option value="videos">Video</option>
+            <option value="referencias">Referencia / enlace</option>
+          </select>
         </div>
-        <div class="kw-form-actions">
-          <button type="button" class="kw-btn kw-btn-soft" id="btnCancelRes">Cancelar</button>
-          <button type="submit" class="kw-btn kw-btn-primary" id="btnSaveRes">
-            <i class="fa-solid fa-floppy-disk" aria-hidden="true"></i>
-            <span>Guardar</span>
-          </button>
-        </div>
-      </form>
-
-      <div class="kw-filter-bar">
-        <div class="kw-filter-pills kw-scroll-pills" id="resFilterPills">
-          <button type="button" class="kw-pill is-active" data-res-cat="all">Todo</button>
-          <button type="button" class="kw-pill" data-res-cat="favs"><i class="fa-solid fa-heart" aria-hidden="true"></i> Guardados</button>
-          <button type="button" class="kw-pill" data-res-cat="pintar"><i class="fa-solid fa-palette" aria-hidden="true"></i> Para pintar</button>
-          <button type="button" class="kw-pill" data-res-cat="pdfs"><i class="fa-solid fa-file-pdf" aria-hidden="true"></i> PDFs y guías</button>
-          <button type="button" class="kw-pill" data-res-cat="videos"><i class="fa-solid fa-film" aria-hidden="true"></i> Videos</button>
-          <button type="button" class="kw-pill" data-res-cat="referencias"><i class="fa-solid fa-link" aria-hidden="true"></i> Referencias</button>
-        </div>
-        <div class="kw-res-tools">
-          <select id="selResAge" class="kw-select-xs" aria-label="Filtrar por edad">
-            <option value="all">Todas las edades</option>
+        <div class="kw-field">
+          <label for="resAge">Edad</label>
+          <select id="resAge">
+            <option value="Todas" selected>Todas</option>
             <option value="3–5">3–5 años</option>
             <option value="6–8">6–8 años</option>
             <option value="9–12">9–12 años</option>
           </select>
-          <div class="kw-search-box kw-search-sm">
-            <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
-            <input type="search" id="inpResSearch" placeholder="Buscar lámina, PDF, video..." aria-label="Buscar recurso" />
+        </div>
+        <div class="kw-field">
+          <label for="resUrl">Enlace (Drive, YouTube, PDF, imagen...)</label>
+          <input type="url" id="resUrl" placeholder="https://..." />
+        </div>
+      </div>
+      <div class="kw-field">
+        <label for="resDesc">Nota rápida para el maestro/a</label>
+        <textarea id="resDesc" rows="2" maxlength="320" placeholder="Materiales, duración o cómo usarlo en clase..."></textarea>
+      </div>
+      <div class="kw-form-actions">
+        <button type="button" class="kw-btn kw-btn-soft" id="btnCancelResFoot">Cancelar</button>
+        <button type="submit" class="kw-btn kw-btn-primary" id="btnSaveRes">
+          <i class="fa-solid fa-floppy-disk" aria-hidden="true"></i>
+          <span>Guardar en la nube</span>
+        </button>
+      </div>
+    </div>
+  </form>
+
+  <!-- Showcase principal 2 columnas (Visor con carrusel overlay + Colección lista) -->
+  <div class="kw-rec-layout">
+    <!-- IZQUIERDA: Visor destacado estilo img 1 + img 2 -->
+    <article class="kw-panel kw-show-card" id="kwShowCard">
+      <div class="kw-show-stage no-swipe" id="kwShowStage">
+        <span class="kw-ov-badge is-left" id="showBadge">{firstSlide?.label || 'Recurso'}</span>
+        <div class="kw-ov-dots is-hidden" id="showDots"></div>
+        <span class="kw-ov-badge is-right is-hidden" id="showCounter">1/2</span>
+
+        <button type="button" class="kw-ov-arrow is-prev is-hidden" id="btnSlidePrev" aria-label="Anterior vista">
+          <i class="fa-solid fa-chevron-left" aria-hidden="true"></i>
+        </button>
+
+        <div class="kw-show-media" id="kwShowMedia" role="button" tabindex="0" title="Toca para ampliar y hacer zoom">
+          {firstSlide
+            ? <img id="showMainImg" src={firstSlide.url} alt={first.titulo} decoding="async" />
+            : <i class="fa-solid fa-book-open kw-show-ph-ico" aria-hidden="true"></i>}
+        </div>
+
+        <button type="button" class="kw-ov-arrow is-next is-hidden" id="btnSlideNext" aria-label="Siguiente vista">
+          <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
+        </button>
+
+        <button type="button" class="kw-ov-zoom" id="btnShowZoom" aria-label="Ampliar y hacer zoom" title="Zoom">
+          <i class="fa-solid fa-magnifying-glass-plus" aria-hidden="true"></i>
+        </button>
+      </div>
+
+      <div class="kw-show-body">
+        <div class="kw-show-head-meta">
+          <h1 id="showTitle">{first?.titulo || 'Sin recursos todavía'}</h1>
+          <div class="kw-show-actions">
+            <button type="button" class="kw-xs-btn is-hidden" id="btnShowToggleMode" title="Alternar A color / Para pintar" aria-label="Alternar A color o Para pintar">
+              <i class="fa-solid fa-palette" aria-hidden="true"></i>
+            </button>
+            <a id="btnShowPrimary" href={firstSlide?.url || '#'} download class="kw-xs-btn is-primary-ico" title="Descargar" aria-label="Descargar">
+              <i class="fa-solid fa-download" aria-hidden="true"></i>
+            </a>
+            <button type="button" class="kw-xs-btn is-hidden" id="btnShowCopyUrl" title="Copiar enlace" aria-label="Copiar enlace">
+              <i class="fa-solid fa-copy" aria-hidden="true"></i>
+            </button>
+            <button type="button" class="kw-xs-btn is-hidden" id="btnShowDel" title="Eliminar recurso" aria-label="Eliminar recurso">
+              <i class="fa-solid fa-trash" aria-hidden="true"></i>
+            </button>
+            <button type="button" class="kw-like-pill kw-show-like" id="btnShowLike" aria-label="Me gusta">
+              <i class="fa-regular fa-heart" aria-hidden="true"></i>
+              <span>0</span>
+            </button>
           </div>
         </div>
       </div>
 
-      <div class="kw-res-grid" id="resGrid"></div>
-    </div>
-  </div>
+      {/* Pool oculto renderizado para wiGaleria (permite zoom y deslizar entre A color / Para pintar) */}
+      <div class="kw-gal-pool" id="kwShowGalPool" aria-hidden="true"></div>
+    </article>
 
-  <!-- Modal vista previa rápida -->
-  <div class="wii-modal-backdrop is-hidden" id="resPreviewOverlay" role="dialog" aria-modal="true" aria-label="Vista previa del recurso">
-    <div class="kw-panel kw-res-modal">
+    <!-- DERECHA: Lista organizada estilo img 2 (escalable a videos, PDFs, enlaces...) -->
+    <aside class="kw-panel kw-list-card" aria-label="Lista de recursos">
       <header class="kw-panel-head">
         <div class="kw-ph-left">
-          <i class="fa-solid fa-eye kw-ph-ico" aria-hidden="true"></i>
-          <h2 id="resPreviewTitle">Vista previa</h2>
+          <i class="fa-solid fa-layer-group kw-ph-ico is-sun" aria-hidden="true"></i>
+          <h2>Nuestra colección</h2>
         </div>
-        <div class="kw-ph-right">
-          <a id="resPreviewOpen" href="#" target="_blank" rel="noopener noreferrer" class="kw-chip-act is-primary">
-            <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i>
-            <span>Abrir</span>
-          </a>
-          <button type="button" class="kw-xs-btn" id="btnCloseResPreview" aria-label="Cerrar vista previa">
-            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
-          </button>
-        </div>
+        <span class="kw-count-pill" id="resCountPill">{seedItems.length}</span>
       </header>
-      <div class="kw-res-modal-body" id="resPreviewMedia"></div>
-      <p class="kw-res-modal-desc" id="resPreviewDesc"></p>
-    </div>
+
+      <div class="kw-list-tools">
+        <div class="kw-search-box">
+          <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+          <input type="search" id="inpResSearch" placeholder="Buscar lámina, video, PDF..." aria-label="Buscar recurso" />
+        </div>
+        <div class="kw-list-filter-row">
+          <div class="kw-list-pills kw-scroll-pills" id="resFilterPills">
+            <button type="button" class="kw-pill is-active" data-res-cat="all">Todo</button>
+            <button type="button" class="kw-pill" data-res-cat="pintar">Láminas</button>
+            <button type="button" class="kw-pill" data-res-cat="videos">Videos</button>
+            <button type="button" class="kw-pill" data-res-cat="pdfs">PDFs</button>
+            <button type="button" class="kw-pill" data-res-cat="referencias">Enlaces</button>
+            <button type="button" class="kw-pill" data-res-cat="favs"><i class="fa-solid fa-heart" aria-hidden="true"></i></button>
+          </div>
+          <select id="selResAge" class="kw-select-xs" aria-label="Filtrar por edad">
+            <option value="all">Edad</option>
+            <option value="3–5">3–5</option>
+            <option value="6–8">6–8</option>
+            <option value="9–12">9–12</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="kw-res-rows" id="resList"></div>
+
+      <footer class="kw-list-foot">
+        <span class="kw-tiny-lbl" id="resFootInfo">Listo para clase y WhatsApp</span>
+        <button type="button" class="kw-btn kw-btn-primary kw-add-btn" id="btnToggleResForm">
+          <i class="fa-solid fa-plus" aria-hidden="true"></i>
+          <span>Agregar</span>
+        </button>
+      </footer>
+    </aside>
   </div>
 
-  <script type="application/json" id="kwLocalResData" set:html={JSON.stringify(localResources)}></script>
+  <!-- Fila compacta de acceso rápido por categoría (aprovecha espacio en PC y filtra al clic) -->
+  <div class="kw-cat-strip" aria-label="Categorías de recursos">
+    {CATEGORIAS_RESUMEN.map((c) => (
+      <button type="button" class="kw-panel kw-cat-card" data-jump-cat={c.id}>
+        <span class:list={['kw-cat-ico', c.cls]} aria-hidden="true">
+          <i class:list={['fa-solid', c.icono]}></i>
+        </span>
+        <span class="kw-cat-meta">
+          <strong>{c.titulo}</strong>
+          <small>{c.sub}</small>
+        </span>
+        <b class="kw-cat-cnt" data-cat-cnt={c.id}>0</b>
+      </button>
+    ))}
+  </div>
+
+  <script type="application/json" id="kwLocalResData" set:html={JSON.stringify(seedItems)}></script>
 </section>

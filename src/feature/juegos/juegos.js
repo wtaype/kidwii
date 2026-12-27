@@ -1,9 +1,9 @@
 // src/feature/juegos/juegos.js
 // Juegos bíblicos, versículo, ¿Quién soy?, cronómetro, rompe hielo y banco (0 lecturas Firestore)
 import { Mensaje } from '@widev/mensajes.js';
-import { wicopy } from '@widev/copy.js';
 import { getls, savels } from '@widev/storage.js';
 import { STORAGE_KEYS, HORAS_PERSIST } from '@semillas';
+import { suscribirLikes, toggleLikeGlobal, getLikeCount, hasLiked } from '@servicios/likes.js';
 import {
   DIFF_LBL,
   AGE_DIFF_LBL,
@@ -21,10 +21,28 @@ const norm = (s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g,
 const RING_LEN = 2 * Math.PI * 68;
 const LETTERS = ['A', 'B', 'C', 'D'];
 
+const paintLikeBtn = (btn, key, pop = false) => {
+  if (!btn || !key) return;
+  const liked = hasLiked(key);
+  const count = getLikeCount(key);
+  btn.classList.toggle('is-liked', liked);
+  btn.setAttribute('aria-pressed', String(liked));
+  btn.dataset.likeKey = key;
+  const ico = btn.querySelector('i');
+  if (ico) ico.className = `fa-${liked ? 'solid' : 'regular'} fa-heart`;
+  const sp = btn.querySelector('span');
+  if (sp) sp.textContent = String(count);
+  if (pop) {
+    btn.classList.remove('is-pop');
+    void btn.offsetWidth;
+    btn.classList.add('is-pop');
+  }
+};
+
 export function init() {
   // ── Modal Presentación en grande (usa kw:escape global) ───────────────────
-  let gpCopyText = '';
-  const openPresent = (tag, mainText, extraHtml, answerText, copyText) => {
+  let gpLikeKey = '';
+  const openPresent = (tag, mainText, extraHtml, answerText, likeKey) => {
     const ov = $('gamePresentOverlay');
     if (!ov) return;
     const tEl = $('gpTag'); if (tEl) tEl.textContent = tag;
@@ -33,7 +51,8 @@ export function init() {
     const aEl = $('gpAnsBox');
     if (aEl) { aEl.textContent = answerText; aEl.classList.add('is-hidden'); }
     $('btnGpReveal')?.classList.toggle('is-hidden', !answerText);
-    gpCopyText = copyText;
+    gpLikeKey = likeKey || '';
+    paintLikeBtn($('btnGpLike'), gpLikeKey);
     ov.classList.remove('is-hidden');
   };
   const closePresent = () => $('gamePresentOverlay')?.classList.add('is-hidden');
@@ -42,9 +61,10 @@ export function init() {
   $('btnGpClose')?.addEventListener('click', closePresent);
   $('btnGpDone')?.addEventListener('click', closePresent);
   $('btnGpReveal')?.addEventListener('click', () => $('gpAnsBox')?.classList.remove('is-hidden'));
-  $('btnGpCopy')?.addEventListener('click', (e) => {
-    wicopy(gpCopyText, e.currentTarget, '¡Copiado!');
-    Mensaje('Texto copiado para clase', 'success');
+  $('btnGpLike')?.addEventListener('click', () => {
+    if (!gpLikeKey) return;
+    toggleLikeGlobal(gpLikeKey);
+    paintLikeBtn($('btnGpLike'), gpLikeKey, true);
   });
   $('gamePresentOverlay')?.addEventListener('click', (e) => {
     if (e.target === e.currentTarget) closePresent();
@@ -60,7 +80,7 @@ export function init() {
         <span class="kw-tag">${esc(g.age)}</span>
         <span class="kw-tag">${esc(g.mat)}</span>
       </div>`;
-    openPresent(`${prefix} · ${ICE_LBL[g.type]}`, g.title, extra, '', `${g.title} (${g.time})\n${g.how}\nPregunta: ${g.ask}`);
+    openPresent(`${prefix} · ${ICE_LBL[g.type]}`, g.title, extra, '', `ice_${g.id}`);
   };
 
   // ── 1. Trivia Bíblica ─────────────────────────────────────────────────────
@@ -69,14 +89,16 @@ export function init() {
   let triviaScore = Number(getls(STORAGE_KEYS.triviaScore) || 0);
   const getCurTrivia = () => {
     const list = TRIVIA_BANK[triviaAge];
-    return { list, q: list[triviaIdx % list.length], pos: (triviaIdx % list.length) + 1 };
+    const idx = triviaIdx % list.length;
+    return { list, q: list[idx], pos: idx + 1, likeKey: `tr_${triviaAge}_${idx}` };
   };
   const renderTrivia = () => {
-    const { list, q, pos } = getCurTrivia();
+    const { list, q, pos, likeKey } = getCurTrivia();
     let locked = false;
     const sc = $('triviaScore'); if (sc) sc.textContent = String(triviaScore);
     const st = $('triviaStep'); if (st) st.textContent = `${AGE_DIFF_LBL[triviaAge]} · Pregunta ${pos} de ${list.length}`;
     const qe = $('triviaQuestion'); if (qe) qe.textContent = q.q;
+    paintLikeBtn($('btnTriviaLike'), likeKey);
     const fb = $('triviaFeedback'); fb?.classList.add('is-hidden');
     const nx = $('btnTriviaNext'); nx?.classList.add('is-hidden');
     const op = $('triviaOptions'); if (!op) return;
@@ -115,15 +137,15 @@ export function init() {
     triviaIdx = Math.floor(Math.random() * TRIVIA_BANK[triviaAge].length);
     renderTrivia();
   });
-  $('btnTriviaCopy')?.addEventListener('click', (e) => {
-    const { q } = getCurTrivia();
-    wicopy(`Pregunta (${AGE_DIFF_LBL[triviaAge]}):\n${q.q}\n${q.opts.map((o, i) => `${LETTERS[i]}) ${o}`).join('\n')}\nRespuesta: ${q.opts[q.ans]} (${q.ref})`, e.currentTarget, '¡Copiada!');
-    Mensaje('Pregunta copiada', 'success');
+  $('btnTriviaLike')?.addEventListener('click', () => {
+    const { likeKey } = getCurTrivia();
+    toggleLikeGlobal(likeKey);
+    paintLikeBtn($('btnTriviaLike'), likeKey, true);
   });
   $('btnTriviaPresent')?.addEventListener('click', () => {
-    const { q } = getCurTrivia();
+    const { q, likeKey } = getCurTrivia();
     const optsHtml = `<div class="kw-trivia-opts">${q.opts.map((o, i) => `<div class="kw-trivia-opt"><strong>${LETTERS[i]})</strong> ${esc(o)}</div>`).join('')}</div>`;
-    openPresent(`Trivia · ${AGE_DIFF_LBL[triviaAge]}`, q.q, optsHtml, `${q.opts[q.ans]} — ${q.ref}`, `${q.q}\n${q.opts.map((o, i) => `${LETTERS[i]}) ${o}`).join(' · ')}\nResp: ${q.opts[q.ans]} (${q.ref})`);
+    openPresent(`Trivia · ${AGE_DIFF_LBL[triviaAge]}`, q.q, optsHtml, `${q.opts[q.ans]} — ${q.ref}`, likeKey);
   });
 
   // ── 2. Memoriza el Versículo ──────────────────────────────────────────────
@@ -136,6 +158,7 @@ export function init() {
     const v = VERSES[vIdx];
     box.innerHTML = v.text.split(' ').map((w, i) => `<button type="button" class="kw-word-chip${masked.has(i) ? ' is-masked' : ''}" data-vw="${i}">${esc(w)}</button>`).join('');
     ref.textContent = `— ${v.ref}`;
+    paintLikeBtn($('btnVerseLike'), `vr_${vIdx}`);
     box.querySelectorAll('[data-vw]').forEach((b) => b.addEventListener('click', () => {
       const i = Number(b.getAttribute('data-vw'));
       masked.has(i) ? masked.delete(i) : masked.add(i);
@@ -143,10 +166,10 @@ export function init() {
     }));
   };
   $('btnVerseNext')?.addEventListener('click', () => { vIdx = (vIdx + 1) % VERSES.length; masked.clear(); renderVerse(); });
-  $('btnVerseCopy')?.addEventListener('click', (e) => {
-    const v = VERSES[vIdx];
-    wicopy(`“${v.text}” — ${v.ref}`, e.currentTarget, '¡Copiado!');
-    Mensaje('Versículo copiado', 'success');
+  $('btnVerseLike')?.addEventListener('click', () => {
+    const k = `vr_${vIdx}`;
+    toggleLikeGlobal(k);
+    paintLikeBtn($('btnVerseLike'), k, true);
   });
   $('btnVerseHideSome')?.addEventListener('click', () => {
     const len = VERSES[vIdx].text.split(' ').length;
@@ -167,12 +190,14 @@ export function init() {
   let charCluesShown = 1;
   let charRevealed = false;
   const getCharList = () => CHARACTER_BANK.filter((c) => charDiff === 'all' || c.diff === charDiff);
+  const charKeyOf = (c) => `ch_${c.name}`;
   const renderChar = () => {
     const list = getCharList();
     const c = list[charIdx % list.length];
     const step = $('charStep'); if (step) step.textContent = `Personaje ${(charIdx % list.length) + 1} de ${list.length}`;
     const badge = $('charDiffBadge');
     if (badge) { badge.textContent = DIFF_LBL[c.diff]; badge.className = `kw-qdiff is-${c.diff}`; }
+    paintLikeBtn($('btnCharLike'), charKeyOf(c));
     const clues = $('charClues');
     if (clues) clues.innerHTML = c.clues.slice(0, charCluesShown).map((t, i) => `<div class="kw-clue-item"><strong>Pista ${i + 1}:</strong> ${esc(t)}</div>`).join('');
     const btnClue = $('btnCharClue');
@@ -202,15 +227,16 @@ export function init() {
     charCluesShown = 1; charRevealed = false;
     renderChar();
   });
-  $('btnCharCopy')?.addEventListener('click', (e) => {
-    const list = getCharList(); const c = list[charIdx % list.length];
-    wicopy(`¿Quién soy? (${DIFF_LBL[c.diff]})\n${c.clues.map((t, i) => `${i + 1}. ${t}`).join('\n')}\nRespuesta: ${c.name} (${c.ref})\nPregunta: ${c.ask}`, e.currentTarget, '¡Copiado!');
-    Mensaje('Personaje copiado', 'success');
+  $('btnCharLike')?.addEventListener('click', () => {
+    const list = getCharList();
+    const k = charKeyOf(list[charIdx % list.length]);
+    toggleLikeGlobal(k);
+    paintLikeBtn($('btnCharLike'), k, true);
   });
   $('btnCharPresent')?.addEventListener('click', () => {
     const list = getCharList(); const c = list[charIdx % list.length];
     const cluesHtml = c.clues.slice(0, charCluesShown).map((t, i) => `<div class="kw-clue-item"><strong>Pista ${i + 1}:</strong> ${esc(t)}</div>`).join('');
-    openPresent(`¿Quién soy? · ${DIFF_LBL[c.diff]}`, 'Adivina el personaje bíblico', cluesHtml, `${c.name} (${c.ref}) — ${c.ask}`, `¿Quién soy? (${DIFF_LBL[c.diff]})\n${c.clues.map((t, i) => `${i + 1}. ${t}`).join('\n')}\nRespuesta: ${c.name} (${c.ref})`);
+    openPresent(`¿Quién soy? · ${DIFF_LBL[c.diff]}`, 'Adivina el personaje bíblico', cluesHtml, `${c.name} (${c.ref}) — ${c.ask}`, charKeyOf(c));
   });
 
   // ── 4. Cronómetro de Clase ────────────────────────────────────────────────
@@ -281,7 +307,9 @@ export function init() {
         <span class="kw-tag"><i class="fa-solid ${ICE_ICO[g.type]}" aria-hidden="true"></i> ${ICE_LBL[g.type]}</span>
         <div class="kw-inline-btns">
           <span class="kw-qdiff is-${g.diff}">${DIFF_LBL[g.diff]}</span>
-          <button type="button" class="kw-xs-btn" data-ice-copy="${g.id}" title="Copiar dinámica" aria-label="Copiar dinámica"><i class="fa-solid fa-copy" aria-hidden="true"></i></button>
+          <button type="button" class="kw-like-pill${hasLiked(`ice_${g.id}`) ? ' is-liked' : ''}" data-like-key="ice_${g.id}" data-ice-like="${g.id}" aria-pressed="${hasLiked(`ice_${g.id}`)}" title="Me gusta">
+            <i class="fa-${hasLiked(`ice_${g.id}`) ? 'solid' : 'regular'} fa-heart" aria-hidden="true"></i> <span>${getLikeCount(`ice_${g.id}`)}</span>
+          </button>
           <button type="button" class="kw-xs-btn" data-ice-present="${g.id}" title="Presentar en grande" aria-label="Presentar en grande"><i class="fa-solid fa-expand" aria-hidden="true"></i></button>
         </div>
       </div>
@@ -294,11 +322,10 @@ export function init() {
         <span class="kw-tag">${esc(g.mat)}</span>
       </div>
     </article>`).join('');
-    grid.querySelectorAll('[data-ice-copy]').forEach((b) => b.addEventListener('click', () => {
-      const g = ICEBREAKERS.find((x) => x.id === b.getAttribute('data-ice-copy'));
-      if (!g) return;
-      wicopy(`*${g.title}* (${ICE_LBL[g.type]} · ${g.time} · ${DIFF_LBL[g.diff]})\nMaterial: ${g.mat}\nCómo jugar: ${g.how}\nPregunta: ${g.ask}`, b, '¡Copiado!');
-      Mensaje('Dinámica copiada', 'success');
+    grid.querySelectorAll('[data-ice-like]').forEach((b) => b.addEventListener('click', () => {
+      const k = `ice_${b.getAttribute('data-ice-like')}`;
+      toggleLikeGlobal(k);
+      paintLikeBtn(b, k, true);
     }));
     grid.querySelectorAll('[data-ice-present]').forEach((b) => b.addEventListener('click', () => {
       const g = ICEBREAKERS.find((x) => x.id === b.getAttribute('data-ice-present'));
@@ -344,24 +371,25 @@ export function init() {
           <span class="kw-tag">${esc(item.tag)}</span>
         </div>
         <div class="kw-inline-btns">
-          <button type="button" class="kw-xs-btn" data-bank-copy="${item.key}" title="Copiar pregunta" aria-label="Copiar pregunta"><i class="fa-solid fa-copy" aria-hidden="true"></i></button>
+          <button type="button" class="kw-like-pill${hasLiked(`tr_${item.key}`) ? ' is-liked' : ''}" data-like-key="tr_${item.key}" data-bank-like="${item.key}" aria-pressed="${hasLiked(`tr_${item.key}`)}" title="Me gusta">
+            <i class="fa-${hasLiked(`tr_${item.key}`) ? 'solid' : 'regular'} fa-heart" aria-hidden="true"></i> <span>${getLikeCount(`tr_${item.key}`)}</span>
+          </button>
           <button type="button" class="kw-xs-btn" data-bank-present="${item.key}" title="Presentar en grande" aria-label="Presentar en grande"><i class="fa-solid fa-expand" aria-hidden="true"></i></button>
         </div>
       </div>
       <h3>${esc(item.q)}</h3>
       ${bankShowAns ? `<div class="kw-bank-ans">Resp: ${esc(item.opts[item.ans])} · ${esc(item.ref)}</div>` : ''}
     </article>`).join('');
-    grid.querySelectorAll('[data-bank-copy]').forEach((b) => b.addEventListener('click', () => {
-      const item = ALL_BANK.find((x) => x.key === b.getAttribute('data-bank-copy'));
-      if (!item) return;
-      wicopy(`${item.q}\nResp: ${item.opts[item.ans]} (${item.ref})`, b, '¡Copiada!');
-      Mensaje('Pregunta copiada', 'success');
+    grid.querySelectorAll('[data-bank-like]').forEach((b) => b.addEventListener('click', () => {
+      const k = `tr_${b.getAttribute('data-bank-like')}`;
+      toggleLikeGlobal(k);
+      paintLikeBtn(b, k, true);
     }));
     grid.querySelectorAll('[data-bank-present]').forEach((b) => b.addEventListener('click', () => {
       const item = ALL_BANK.find((x) => x.key === b.getAttribute('data-bank-present'));
       if (!item) return;
       const optsHtml = `<div class="kw-trivia-opts">${item.opts.map((o, i) => `<div class="kw-trivia-opt"><strong>${LETTERS[i]})</strong> ${esc(o)}</div>`).join('')}</div>`;
-      openPresent(`${AGE_DIFF_LBL[item.tier]} · ${item.tag}`, item.q, optsHtml, `${item.opts[item.ans]} — ${item.ref}`, `${item.q}\nResp: ${item.opts[item.ans]} (${item.ref})`);
+      openPresent(`${AGE_DIFF_LBL[item.tier]} · ${item.tag}`, item.q, optsHtml, `${item.opts[item.ans]} — ${item.ref}`, `tr_${item.key}`);
     }));
   };
   document.querySelectorAll('[data-bank-diff]').forEach((b) => b.addEventListener('click', () => {
@@ -379,9 +407,17 @@ export function init() {
   renderIce();
   renderBank();
 
-  // Cleanup al salir de /juegos (detiene cronómetro y libera kw:escape)
+  const syncAllLikes = () => {
+    document.querySelectorAll('[data-like-key]').forEach((btn) => {
+      paintLikeBtn(btn, btn.getAttribute('data-like-key'));
+    });
+  };
+  const unsubLikes = suscribirLikes(syncAllLikes);
+
+  // Cleanup al salir de /juegos (detiene cronómetro, likes en vivo y libera kw:escape)
   return () => {
     stopT();
+    unsubLikes();
     window.removeEventListener('kw:escape', onEsc);
   };
 }

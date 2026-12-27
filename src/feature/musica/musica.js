@@ -11,7 +11,8 @@ import {
   toggleMute,
   toggleShuffle,
   toggleRepeat,
-  toggleLike
+  toggleLike,
+  getTrackLikeCount
 } from './lib/player.js';
 
 const $ = (id) => document.getElementById(id);
@@ -59,8 +60,9 @@ export function init() {
           <strong>${esc(t.title)}</strong>
           <span><i class="kw-cat-dot is-${t.category}" aria-hidden="true"></i>${esc(t.artist)} · ${esc(t.mb)} MB</span>
         </div>
-        <button type="button" class="kw-track-like${liked ? ' is-liked' : ''}" data-lid="${esc(t.id)}" aria-label="${liked ? 'Quitar de likes' : 'Me gusta'}">
+        <button type="button" class="kw-like-pill kw-track-like${liked ? ' is-liked' : ''}" data-lid="${esc(t.id)}" aria-label="${liked ? 'Quitar de likes' : 'Me gusta'}" aria-pressed="${liked}">
           <i class="fa-${liked ? 'solid' : 'regular'} fa-heart" aria-hidden="true"></i>
+          <span>${getTrackLikeCount(t.id)}</span>
         </button>
       </div>`;
     }).join('');
@@ -86,6 +88,7 @@ export function init() {
       const liked = st.likes.includes(t.id);
       $('btnMusLikeHero')?.classList.toggle('is-liked', liked);
       const li = $('icoMusLikeHero'); if (li) li.className = `fa-${liked ? 'solid' : 'regular'} fa-heart`;
+      const hc = $('cntMusLikeHero'); if (hc) hc.textContent = String(getTrackLikeCount(t.id));
     }
     const ip = $('icoMusPlay'); if (ip) ip.className = `fa-solid ${st.isPlaying ? 'fa-pause' : 'fa-play'}`;
     $('musEq')?.classList.toggle('is-playing', st.isPlaying);
