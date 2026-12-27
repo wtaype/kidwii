@@ -1,8 +1,96 @@
 ---
-// src/feature/oracion/OracionPage.astro (Stub Fase 2 — se implementa en Fase 4D)
+// src/feature/oracion/OracionPage.astro
+// Promesa del día, Muro de Oración en vivo (Firestore limit 30 + Read-Smart) y Citas de apoyo
 ---
-<section class="kw-panel kw-stub">
-  <span class="kw-stub-ico"><i class="fa-solid fa-hands-praying" aria-hidden="true"></i></span>
-  <h2>Oración · Próximamente Fase 4D</h2>
-  <p class="kw-tiny-lbl">Promesa del día, muro en vivo (Firestore) y citas de apoyo.</p>
+
+<section class="kw-ora-view" aria-label="Muro de oración y gratitud">
+  <div class="kw-bento-prayer">
+    <article class="kw-panel">
+      <header class="kw-panel-head">
+        <div class="kw-ph-left">
+          <i class="fa-solid fa-dove kw-ph-ico is-sun" aria-hidden="true"></i>
+          <h2>Promesa del Día</h2>
+        </div>
+        <button type="button" class="kw-chip-act" id="btnNextPromise">
+          <i class="fa-solid fa-rotate-right" aria-hidden="true"></i> Otra
+        </button>
+      </header>
+      <div class="kw-panel-body kw-promise-box">
+        <blockquote id="promiseText"></blockquote>
+        <cite id="promiseRef"></cite>
+      </div>
+    </article>
+
+    <form class="kw-panel" id="prayerForm">
+      <header class="kw-panel-head">
+        <div class="kw-ph-left">
+          <i class="fa-solid fa-hands-praying kw-ph-ico is-coral" aria-hidden="true"></i>
+          <h2>Compartir petición o gratitud</h2>
+        </div>
+      </header>
+      <div class="kw-panel-body">
+        <div class="kw-pray-meta">
+          <input type="text" id="prayerAuthor" placeholder="Nombre o familia (opcional)" maxlength="40" aria-label="Nombre o familia" />
+          <div class="kw-pill-strip kw-scroll-pills" id="prayerCatGroup">
+            <button type="button" class="kw-mini-pill is-active" data-pcat="salud">Salud</button>
+            <button type="button" class="kw-mini-pill" data-pcat="familia">Familia</button>
+            <button type="button" class="kw-mini-pill" data-pcat="colegio">Colegio</button>
+            <button type="button" class="kw-mini-pill" data-pcat="iglesia">Iglesia</button>
+            <button type="button" class="kw-mini-pill" data-pcat="gratitud">Gratitud</button>
+          </div>
+        </div>
+        <div class="kw-pray-compose">
+          <textarea id="prayerMsg" rows="2" placeholder="Escribe cómo podemos orar contigo..." required maxlength="320" aria-label="Petición o gratitud"></textarea>
+          <button type="submit" class="kw-btn kw-btn-primary" id="btnPublishPrayer">
+            <i class="fa-solid fa-hands-praying" aria-hidden="true"></i> Publicar
+          </button>
+        </div>
+      </div>
+    </form>
+  </div>
+
+  <article class="kw-panel">
+    <header class="kw-panel-head">
+      <div class="kw-ph-left">
+        <i class="fa-solid fa-heart kw-ph-ico is-coral" aria-hidden="true"></i>
+        <h2>Muro de Oración</h2>
+        <span class="kw-count-pill" id="prayerCountPill">0</span>
+      </div>
+      <div class="kw-o-pills kw-scroll-pills" id="prayerFilterPills">
+        <button type="button" class="kw-pill is-active" data-pfilter="all">Todas</button>
+        <button type="button" class="kw-pill" data-pfilter="orando">Orando</button>
+        <button type="button" class="kw-pill" data-pfilter="respondida">Respondidas</button>
+        <button type="button" class="kw-pill" data-pfilter="salud">Salud</button>
+        <button type="button" class="kw-pill" data-pfilter="familia">Familia</button>
+        <button type="button" class="kw-pill" data-pfilter="colegio">Colegio</button>
+        <button type="button" class="kw-pill" data-pfilter="iglesia">Iglesia</button>
+        <button type="button" class="kw-pill" data-pfilter="gratitud">Gratitud</button>
+      </div>
+    </header>
+    <div class="kw-panel-body">
+      <div class="kw-prayer-grid" id="prayerGrid"></div>
+    </div>
+  </article>
+
+  <article class="kw-panel" id="citasApoyoPanel">
+    <header class="kw-panel-head">
+      <div class="kw-ph-left">
+        <i class="fa-solid fa-quote-left kw-ph-ico is-sun" aria-hidden="true"></i>
+        <h2>Citas de apoyo</h2>
+      </div>
+      <div class="kw-o-pills kw-scroll-pills" id="quoteFilterPills">
+        <button type="button" class="kw-pill is-active" data-qfilter="all">Todas</button>
+        <button type="button" class="kw-pill" data-qfilter="likes">
+          <i class="fa-solid fa-heart" aria-hidden="true"></i> Likes (<span id="qLikesCount">0</span>)
+        </button>
+        <button type="button" class="kw-pill" data-qfilter="animo">Ánimo</button>
+        <button type="button" class="kw-pill" data-qfilter="paz">Paz</button>
+        <button type="button" class="kw-pill" data-qfilter="ninos">Niños</button>
+        <button type="button" class="kw-pill" data-qfilter="servicio">Servicio</button>
+      </div>
+    </header>
+    <div class="kw-panel-body">
+      <div class="kw-quotes-grid" id="supportQuotesGrid"></div>
+    </div>
+  </article>
 </section>

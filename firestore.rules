@@ -1,7 +1,124 @@
 rules_version = '2';
 
+// Reglas MVP Kidswii (sin login por ahora):
+// - Lectura y escritura validadas en camelCase + fechas ISO (YYYY-MM-DD / YYYY-MM)
+// - Bloquea colecciones desconocidas y borrado de ajustes/horarios
+// - Preparado para activar PIN/Auth a futuro en kidswii/ajustes
 service cloud.firestore {
   match /databases/{database}/documents {
+
+    function esIsoFecha(v) {
+      return v is string && v.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
+    function esMesId(id) {
+      return id.matches('^[0-9]{4}-[0-9]{2}$');
+    }
+
+    function esStr(v, maxLen) {
+      return v is string && v.size() >= 0 && v.size() <= maxLen;
+    }
+
+    function esStrReq(v, maxLen) {
+      return v is string && v.size() >= 1 && v.size() <= maxLen;
+    }
+
+    // 1. Configuración global (solo doc 'ajustes')
+    match /kidswii/ajustes {
+      allow read: if true;
+      allow create, update: if request.resource.data.keys().hasOnly([
+          'servicios', 'equipo', 'mostrarKeeper', 'posterTema', 'posterRatio',
+          'posterTitulo', 'asisTitulo', 'pinActivo', 'pinHash', 'fecha', 'actualizado'
+        ])
+        && request.resource.data.actualizado == request.time
+        && (!('fecha' in request.resource.data) || esIsoFecha(request.resource.data.fecha))
+        && (!('servicios' in request.resource.data) || (request.resource.data.servicios is list && request.resource.data.servicios.size() <= 6))
+        && (!('equipo' in request.resource.data) || (request.resource.data.equipo is list && request.resource.data.equipo.size() <= 200))
+        && (!('mostrarKeeper' in request.resource.data) || request.resource.data.mostrarKeeper is bool)
+        && (!('posterTema' in request.resource.data) || request.resource.data.posterTema in ['turnos', 'img1', 'pastel'])
+        && (!('posterRatio' in request.resource.data) || request.resource.data.posterRatio in ['wide', 'tall'])
+        && (!('posterTitulo' in request.resource.data) || esStr(request.resource.data.posterTitulo, 60))
+        && (!('asisTitulo' in request.resource.data) || esStr(request.resource.data.asisTitulo, 60))
+        && (!('pinActivo' in request.resource.data) || request.resource.data.pinActivo is bool)
+        && (!('pinHash' in request.resource.data) || esStr(request.resource.data.pinHash, 128));
+      allow delete: if false;
+    }
+
+    // 2. Horarios y asistencias mensuales (ID obligatorio YYYY-MM)
+    match /horarios/{mesId} {
+      allow read: if true;
+      allow create, update: if esMesId(mesId)
+        && request.resource.data.keys().hasOnly([
+          'mesClave', 'anio', 'mes', 'fechaInicio', 'fechaFin',
+          'sabadosExtra', 'celdas', 'asistenciaDia', 'activo', 'actualizado'
+        ])
+        && request.resource.data.mesClave == mesId
+        && request.resource.data.anio is int
+        && request.resource.data.mes is int
+        && request.resource.data.mes >= 1 && request.resource.data.mes <= 12
+        && esIsoFecha(request.resource.data.fechaInicio)
+        && esIsoFecha(request.resource.data.fechaFin)
+        && request.resource.data.sabadosExtra is list
+        && request.resource.data.sabadosExtra.size() <= 10
+        && request.resource.data.celdas is map
+        && request.resource.data.asistenciaDia is map
+        && request.resource.data.activo is bool
+        && request.resource.data.actualizado == request.time;
+      allow delete: if false;
+    }
+
+    // 3. Recursos para maestros
+    match /recursos/{recId} {
+      allow read: if true;
+      allow create: if request.resource.data.keys().hasOnly([
+          'codigo', 'titulo', 'categoria', 'edad', 'tipo',
+          'url', 'descripcion', 'fecha', 'activo', 'creado', 'actualizado'
+        ])
+        && request.resource.data.codigo == recId
+        && esStrReq(request.resource.data.titulo, 120)
+        && request.resource.data.categoria in ['pintar', 'pdfs', 'videos', 'referencias']
+        && esStrReq(request.resource.data.edad, 20)
+        && request.resource.data.tipo in ['imagen', 'pdf', 'video', 'enlace']
+        && esStr(request.resource.data.url, 500)
+        && esStr(request.resource.data.descripcion, 400)
+        && esIsoFecha(request.resource.data.fecha)
+        && request.resource.data.activo == true
+        && request.resource.data.creado == request.time
+        && request.resource.data.actualizado == request.time;
+      allow update: if request.resource.data.actualizado == request.time
+        && request.resource.data.codigo == resource.data.codigo
+        && request.resource.data.creado == resource.data.creado;
+      allow delete: if true;
+    }
+
+    // 4. Muro de oración en vivo
+    match /oraciones/{oraId} {
+      allow read: if true;
+      allow create: if request.resource.data.keys().hasOnly([
+          'codigo', 'autor', 'mensaje', 'categoria', 'orando',
+          'respondida', 'fecha', 'activo', 'creado', 'actualizado'
+        ])
+        && request.resource.data.codigo == oraId
+        && esStrReq(request.resource.data.autor, 60)
+        && esStrReq(request.resource.data.mensaje, 400)
+        && request.resource.data.categoria in ['salud', 'familia', 'colegio', 'iglesia', 'gratitud']
+        && request.resource.data.orando is int
+        && request.resource.data.orando >= 0 && request.resource.data.orando <= 99999
+        && request.resource.data.respondida is bool
+        && esIsoFecha(request.resource.data.fecha)
+        && request.resource.data.activo == true
+        && request.resource.data.creado == request.time
+        && request.resource.data.actualizado == request.time;
+      allow update: if request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['orando', 'respondida', 'actualizado'])
+        && request.resource.data.actualizado == request.time
+        && request.resource.data.orando is int
+        && request.resource.data.orando >= 0 && request.resource.data.orando <= 99999
+        && request.resource.data.respondida is bool;
+      allow delete: if true;
+    }
+
+    // Cualquier otra colección permanece cerrada
     match /{document=**} {
       allow read, write: if false;
     }

@@ -17,13 +17,6 @@ export const SEED_RESOURCES = [
 export const P_LBL = { salud: 'Salud', familia: 'Familia', colegio: 'Colegio', iglesia: 'Iglesia', gratitud: 'Gratitud' };
 export const Q_LBL = { animo: 'Ánimo', paz: 'Paz', ninos: 'Niños', servicio: 'Servicio' };
 
-export const SEED_PRAYERS = [
-  { codigo: 'seed_p1', autor: 'Equipo Kidswii', mensaje: 'Por cada niño y familia de la iglesia, que conozcan el amor y la paz de Jesús cada domingo.', categoria: 'iglesia', orando: 8, respondida: false, fecha: '2026-12-26', activo: true },
-  { codigo: 'seed_p2', autor: 'Familia Quispe', mensaje: 'Agradecemos a Dios porque nuestro pequeño se recuperó por completo esta semana.', categoria: 'gratitud', orando: 12, respondida: true, fecha: '2026-12-25', activo: true },
-  { codigo: 'seed_p3', autor: 'Maestra Sami', mensaje: 'Por sabiduría, paciencia y alegría para todas las maestras y servidores este mes.', categoria: 'iglesia', orando: 6, respondida: false, fecha: '2026-12-24', activo: true },
-  { codigo: 'seed_p4', autor: 'Mamá de Mateo', mensaje: 'Oramos por salud para la abuelita Rosa y fortaleza para nuestra familia.', categoria: 'salud', orando: 9, respondida: false, fecha: '2026-12-23', activo: true }
-];
-
 export const SUPPORT_QUOTES = [
   { text: 'Todo lo puedo en Cristo que me fortalece.', ref: 'Filipenses 4:13', cat: 'animo' },
   { text: 'El Señor es mi pastor; nada me faltará.', ref: 'Salmo 23:1', cat: 'paz' },
