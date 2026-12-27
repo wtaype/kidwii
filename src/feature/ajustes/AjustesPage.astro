@@ -1,10 +1,194 @@
 ---
-// src/feature/ajustes/AjustesPage.astro (Stub Fase 2 — se implementa en Fase 4E)
-import { obtenerResumenMedios } from '@semillas/media.server.js';
-const resumen = obtenerResumenMedios();
+// src/feature/ajustes/AjustesPage.astro
+// Diseño limpio tipo TimeWii: cabecera compacta + 4 tarjetas con filas y switches reales
 ---
-<section class="kw-panel kw-stub">
-  <span class="kw-stub-ico"><i class="fa-solid fa-sliders" aria-hidden="true"></i></span>
-  <h2>Ajustes · Próximamente Fase 4E</h2>
-  <p class="kw-tiny-lbl">{resumen.totalPistas} audios · {resumen.totalRecursosLocales} recursos locales · {resumen.totalOvejas} ovejitas.</p>
+
+<section class="kw-set-view" aria-label="Ajustes y preferencias">
+  <header class="kw-panel kw-set-hero">
+    <div class="kw-set-hero-l">
+      <span class="kw-set-hero-ico" aria-hidden="true">
+        <i class="fa-solid fa-sliders"></i>
+      </span>
+      <div class="kw-set-hero-copy">
+        <h1>Ajustes &amp; Preferencias</h1>
+        <p>Personaliza Kidswii en tiempo real. Tus cambios se guardan localmente y en Cloud Firestore.</p>
+      </div>
+    </div>
+    <span class="kw-set-cloud-pill" id="setCloudPill" data-sync="local">
+      <i class="fa-solid fa-cloud" aria-hidden="true"></i>
+      <span id="setCloudTxt">Local</span>
+    </span>
+  </header>
+
+  <div class="kw-set-grid">
+    <!-- 1. Horario y Asistencia PNG -->
+    <article class="kw-panel">
+      <header class="kw-panel-head">
+        <div class="kw-ph-left">
+          <i class="fa-solid fa-image kw-ph-ico" aria-hidden="true"></i>
+          <h2>Horario &amp; Asistencia PNG</h2>
+        </div>
+        <span class="kw-set-tag">FORMATO</span>
+      </header>
+      <div class="kw-set-rows">
+        <div class="kw-set-block">
+          <div class="kw-set-fields">
+            <label class="kw-set-field">
+              <span>Título del horario</span>
+              <input type="text" id="setPosterTitle" maxlength="40" placeholder="SERVICIO KIDS" />
+            </label>
+            <label class="kw-set-field">
+              <span>Título de asistencia</span>
+              <input type="text" id="setAttTitle" maxlength="44" placeholder="ASISTENCIA 3 - 5 AÑOS" />
+            </label>
+          </div>
+        </div>
+
+        <div class="kw-set-row">
+          <div class="kw-set-row-copy">
+            <strong>Estilo del poster</strong>
+            <small>Paleta predeterminada al abrir Horarios.</small>
+          </div>
+          <div class="kw-pill-strip" id="setPosterThemeGroup">
+            <button type="button" class="kw-mini-pill" data-set-ptheme="turnos">Turnos</button>
+            <button type="button" class="kw-mini-pill" data-set-ptheme="img1">Original</button>
+            <button type="button" class="kw-mini-pill" data-set-ptheme="pastel">Pastel</button>
+          </div>
+        </div>
+
+        <div class="kw-set-row">
+          <div class="kw-set-row-copy">
+            <strong>Proporción</strong>
+            <small>Formato horizontal o vertical para compartir.</small>
+          </div>
+          <div class="kw-pill-strip" id="setPosterRatioGroup">
+            <button type="button" class="kw-mini-pill" data-set-pratio="wide">16:9</button>
+            <button type="button" class="kw-mini-pill" data-set-pratio="tall">4:5</button>
+          </div>
+        </div>
+
+        <div class="kw-set-foot">
+          <button type="button" class="kw-btn kw-btn-primary" id="btnSavePosterCfg">
+            <i class="fa-solid fa-floppy-disk" aria-hidden="true"></i> Guardar formato
+          </button>
+        </div>
+      </div>
+    </article>
+
+    <!-- 2. Apariencia & Interfaz (switches estilo iOS / TimeWii) -->
+    <article class="kw-panel">
+      <header class="kw-panel-head">
+        <div class="kw-ph-left">
+          <i class="fa-solid fa-circle-half-stroke kw-ph-ico is-violet" aria-hidden="true"></i>
+          <h2>Apariencia &amp; Interfaz</h2>
+        </div>
+        <span class="kw-set-tag">INTERFAZ</span>
+      </header>
+      <div class="kw-set-rows">
+        <div class="kw-set-row">
+          <div class="kw-set-row-copy">
+            <strong>Tema visual</strong>
+            <small>Sigue tu dispositivo o fija Luz / Noche.</small>
+          </div>
+          <div class="kw-pill-strip" id="setThemeGroup" role="group" aria-label="Tema visual">
+            <button type="button" class="kw-mini-pill" data-set-theme="sistema">Sistema</button>
+            <button type="button" class="kw-mini-pill" data-set-theme="luz">Luz</button>
+            <button type="button" class="kw-mini-pill" data-set-theme="noche">Noche</button>
+          </div>
+        </div>
+
+        <label class="kw-set-row kw-set-switch-row">
+          <div class="kw-set-row-copy">
+            <strong>Barra lateral colapsada</strong>
+            <small>Compacta el menú izquierdo en pantallas mayores a 900px.</small>
+          </div>
+          <span class="kw-switch">
+            <input type="checkbox" id="setChkSidebar" />
+            <span class="kw-switch-track" aria-hidden="true"></span>
+          </span>
+        </label>
+
+        <label class="kw-set-row kw-set-switch-row">
+          <div class="kw-set-row-copy">
+            <strong>KidsKeeper (Ovejita)</strong>
+            <small>Muestra la tarjeta compañera con las 3 ovejitas en Horarios.</small>
+          </div>
+          <span class="kw-switch">
+            <input type="checkbox" id="setChkKeeper" checked />
+            <span class="kw-switch-track" aria-hidden="true"></span>
+          </span>
+        </label>
+
+        <div class="kw-set-row is-last">
+          <div class="kw-set-row-copy">
+            <strong>Seguridad (PIN opcional)</strong>
+            <small>Reservado en <code>kidswii/ajustes</code> para activarlo a futuro.</small>
+          </div>
+          <span class="kw-count-pill" id="setPinBadge">Acceso libre</span>
+        </div>
+      </div>
+    </article>
+
+    <!-- 3. Lista maestra del equipo -->
+    <article class="kw-panel">
+      <header class="kw-panel-head">
+        <div class="kw-ph-left">
+          <i class="fa-solid fa-users kw-ph-ico is-mint" aria-hidden="true"></i>
+          <h2>Lista maestra del equipo</h2>
+        </div>
+        <span class="kw-set-tag">EQUIPO</span>
+      </header>
+      <div class="kw-set-rows">
+        <div class="kw-set-block">
+          <p class="kw-set-desc">Un nombre por línea. Alimenta los chips rápidos de 1 toque en Horarios.</p>
+          <textarea id="setRosterTa" rows="6" placeholder="Angela&#10;Brisita&#10;Fresia..." aria-label="Lista maestra del equipo"></textarea>
+        </div>
+        <div class="kw-set-foot">
+          <button type="button" class="kw-btn kw-btn-primary" id="btnSaveRoster">
+            <i class="fa-solid fa-floppy-disk" aria-hidden="true"></i> Guardar equipo
+          </button>
+        </div>
+      </div>
+    </article>
+
+    <!-- 4. Nombres y horas de turnos -->
+    <article class="kw-panel">
+      <header class="kw-panel-head">
+        <div class="kw-ph-left">
+          <i class="fa-solid fa-clock kw-ph-ico is-sun" aria-hidden="true"></i>
+          <h2>Nombres y horas de turnos</h2>
+        </div>
+        <span class="kw-set-tag">TURNOS</span>
+      </header>
+      <div class="kw-set-rows">
+        <div class="kw-set-block">
+          <p class="kw-set-desc">Personaliza las 4 filas; se reflejan en el horario PNG y en el editor.</p>
+          <div class="kw-set-fields">
+            <label class="kw-set-field">
+              <span>Turno 1</span>
+              <input type="text" id="setSrv1" maxlength="32" />
+            </label>
+            <label class="kw-set-field">
+              <span>Turno 2</span>
+              <input type="text" id="setSrv2" maxlength="32" />
+            </label>
+            <label class="kw-set-field">
+              <span>Turno 3</span>
+              <input type="text" id="setSrv3" maxlength="32" />
+            </label>
+            <label class="kw-set-field">
+              <span>Turno 4</span>
+              <input type="text" id="setSrv4" maxlength="32" />
+            </label>
+          </div>
+        </div>
+        <div class="kw-set-foot">
+          <button type="button" class="kw-btn kw-btn-primary" id="btnSaveServices">
+            <i class="fa-solid fa-floppy-disk" aria-hidden="true"></i> Guardar turnos
+          </button>
+          <button type="button" class="kw-btn kw-btn-soft" id="btnResetServices">Restablecer</button>
+        </div>
+      </div>
+    </article>
+  </div>
 </section>
