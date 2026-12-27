@@ -1,6 +1,6 @@
 // src/core/widev/imgup.js
 // 🚀 Servicio Inteligente de Captura de Portapapeles (Ctrl + V) -> WebP -> Cloudflare R2 + Auto-Registro en Galería
-// 100% Cero Fricción · Reutilizable en todo Seowii Studio
+// 100% Cero Fricción · Reutilizable 
 
 import { timewii } from './fecha.js';
 import { Notificacion } from './mensajes.js';
@@ -10,7 +10,7 @@ import { wiSpin } from './spin.js';
  * Procesa y sube una imagen de portapapeles o archivo a Cloudflare R2 y la registra en la Galería
  */
 export async function procesarPegadoImagen(fileOrBlob, opciones = {}) {
-  const prefijo = opciones.prefijo || 'seowii-proyecto';
+  const prefijo = opciones.prefijo ;
   const timestamp = timewii();
   const fileName = `${prefijo}-${timestamp}.webp`;
   const alt = opciones.alt || prefijo;
@@ -50,7 +50,7 @@ export function activarPegadoR2(config = {}) {
 
   if (!contenedor || !inputRuta) return;
 
-  const prefijo = config.prefijo || 'seowii-proyecto';
+  const prefijo = config.prefijo ;
   const categoria = config.categoria || 'proyectos';
   const obtenerAlt = typeof config.obtenerAlt === 'function' ? config.obtenerAlt : () => '';
 
