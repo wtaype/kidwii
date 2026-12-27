@@ -51,10 +51,17 @@ function setAboutModal(open) {
   document.body.classList.toggle('kw-modal-open', open);
 }
 
+let _sideAnimTimer = null;
 function toggleSidebar() {
   const next = !Boolean(getls(KEY_SB));
   savels(KEY_SB, next, HORAS_PERSIST);
+  document.documentElement.classList.add('kw-anim-side');
   syncSidebarUI();
+  if (_sideAnimTimer) clearTimeout(_sideAnimTimer);
+  _sideAnimTimer = window.setTimeout(() => {
+    document.documentElement.classList.remove('kw-anim-side');
+    _sideAnimTimer = null;
+  }, 220);
 }
 
 if (typeof window !== 'undefined' && !window.__kwShellBound) {
@@ -120,8 +127,18 @@ if (typeof window !== 'undefined' && !window.__kwShellBound) {
     }
   });
 
-  // Desconectar suscripciones del módulo saliente (ahorra lecturas Firestore)
-  document.addEventListener('astro:before-swap', () => {
+  // Preservar tema y estado colapsado EN el nuevo <html> antes del swap (cero salto/parpadeo)
+  // y desconectar suscripciones del módulo saliente (ahorra lecturas Firestore)
+  document.addEventListener('astro:before-swap', (e) => {
+    const newRoot = e?.newDocument?.documentElement;
+    const curRoot = document.documentElement;
+    if (newRoot && curRoot) {
+      const tema = curRoot.dataset.theme || obtenerTema();
+      newRoot.dataset.theme = tema;
+      newRoot.classList.toggle('noche', tema === 'noche');
+      newRoot.classList.toggle('kw-collapsed', curRoot.classList.contains('kw-collapsed'));
+      newRoot.classList.remove('kw-anim-side');
+    }
     if (typeof window.__kwCleanup === 'function') {
       try { window.__kwCleanup(); } catch {}
       window.__kwCleanup = null;

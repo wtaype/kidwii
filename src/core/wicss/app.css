@@ -54,6 +54,26 @@ body.kw-modal-open { overflow: hidden; touch-action: none; }
   outline-offset: 2px;
 }
 
+.kw-side-item:focus,
+.kw-side-item:focus-visible,
+.kw-util-btn:focus,
+.kw-util-btn:focus-visible,
+.kw-mob-btn:focus,
+.kw-mob-btn:focus-visible,
+.kw-ico-btn:focus,
+.kw-ico-btn:focus-visible,
+.kw-side-brand:focus,
+.kw-side-brand:focus-visible {
+  outline: none;
+}
+
+/* Navegación SPA instantánea (sin parpadeo ni fade/morph de View Transitions) */
+::view-transition-old(root),
+::view-transition-new(root),
+::view-transition-group(*) {
+  animation: none !important;
+}
+
 /* ── Glows suaves de fondo (GPU puro, sin repintar en scroll) ────────────── */
 .kw-bg {
   position: fixed;
@@ -89,8 +109,10 @@ body.kw-modal-open { overflow: hidden; touch-action: none; }
   display: flex;
   flex-direction: column;
   gap: 12px;
-  transition: margin-left var(--tr_f);
 }
+
+html.kw-anim-side .kw-main { transition: margin-left var(--tr_f); }
+html.kw-anim-side .kw-sidebar { transition: width var(--tr_f), padding var(--tr_f); }
 
 /* ── Sidebar desktop (> 500px) ───────────────────────────────────────────── */
 .kw-sidebar {
@@ -106,7 +128,6 @@ body.kw-modal-open { overflow: hidden; touch-action: none; }
   padding: 14px 12px 12px;
   gap: 12px;
   overflow: hidden;
-  transition: width var(--tr_f), padding var(--tr_f);
 }
 
 .kw-side-brand {
@@ -552,9 +573,9 @@ html.kw-collapsed .kw-sync-pill { width: 32px; margin: 0 auto; }
 .kw-main textarea:focus { border-color: var(--mco); }
 
 .kw-search-box { position: relative; display: flex; align-items: center; width: 100%; }
-.kw-search-sm { flex: 0 1 240px; }
-.kw-search-box > i { position: absolute; left: 11px; font-size: 0.78rem; color: var(--tx3); pointer-events: none; z-index: 1; }
-.kw-search-box input { width: 100%; padding-left: 34px; padding-right: 12px; }
+.kw-search-sm { flex: 0 0 230px; width: 230px; }
+.kw-search-box > i { position: absolute; left: 12px; font-size: 0.78rem; color: var(--tx3); pointer-events: none; z-index: 1; }
+.kw-main .kw-search-box input { width: 100%; height: 34px; padding: 0 12px 0 34px; border-radius: 9999px; font-size: 0.8rem; }
 
 .kw-empty { text-align: center; padding: 20px; color: var(--tx3); font-size: 0.82rem; }
 .kw-tiny-lbl { font-size: 0.72rem; font-weight: 600; color: var(--tx3); }

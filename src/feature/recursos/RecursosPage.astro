@@ -1,10 +1,121 @@
 ---
-// src/feature/recursos/RecursosPage.astro (Stub Fase 2 — se implementa en Fase 4A)
+// src/feature/recursos/RecursosPage.astro
+// Recursos para maestros (media.server.js + Firestore camelCase + vista previa rápida)
 import { leerRecursosLocales } from '@semillas/media.server.js';
-const locales = leerRecursosLocales();
+import { SEED_RESOURCES } from '@semillas/contenido.js';
+
+const localResources = leerRecursosLocales();
+const initialCount = localResources.length + SEED_RESOURCES.length;
 ---
-<section class="kw-panel kw-stub">
-  <span class="kw-stub-ico"><i class="fa-solid fa-book-open" aria-hidden="true"></i></span>
-  <h2>Recursos · Próximamente Fase 4A</h2>
-  <p class="kw-tiny-lbl">{locales.length} archivos locales en public/repowii/recursos/.</p>
+
+<section class="kw-rec-view" aria-label="Recursos para maestros">
+  <div class="kw-panel">
+    <header class="kw-panel-head">
+      <div class="kw-ph-left">
+        <i class="fa-solid fa-chalkboard-user kw-ph-ico is-mint" aria-hidden="true"></i>
+        <h2>Recursos para Maestros</h2>
+        <span class="kw-count-pill" id="resCountPill">{initialCount} items</span>
+      </div>
+      <div class="kw-ph-right">
+        <button type="button" class="kw-chip-act is-primary" id="btnToggleResForm">
+          <i class="fa-solid fa-plus" aria-hidden="true"></i>
+          <span>Agregar</span>
+        </button>
+      </div>
+    </header>
+
+    <div class="kw-panel-body">
+      <form class="kw-inline-form is-hidden" id="resForm">
+        <div class="kw-form-grid">
+          <div class="kw-field">
+            <label for="resTitle">Título</label>
+            <input type="text" id="resTitle" placeholder="Ej. Lámina Noé y el arca (PDF o imagen)" required maxlength="100" />
+          </div>
+          <div class="kw-field">
+            <label for="resCat">Tipo de recurso</label>
+            <select id="resCat">
+              <option value="pintar">Para pintar (imagen)</option>
+              <option value="pdfs">PDF y guía</option>
+              <option value="videos">Video</option>
+              <option value="referencias">Referencia / enlace</option>
+            </select>
+          </div>
+          <div class="kw-field">
+            <label for="resAge">Edad</label>
+            <select id="resAge">
+              <option value="Todas" selected>Todas</option>
+              <option value="3–5">3–5 años</option>
+              <option value="6–8">6–8 años</option>
+              <option value="9–12">9–12 años</option>
+            </select>
+          </div>
+          <div class="kw-field">
+            <label for="resUrl">Enlace (Drive, YouTube, Pinterest, PDF...)</label>
+            <input type="url" id="resUrl" placeholder="https://..." />
+          </div>
+        </div>
+        <div class="kw-field">
+          <label for="resDesc">Nota rápida para el maestro/a</label>
+          <textarea id="resDesc" rows="2" maxlength="320" placeholder="Materiales, duración o cómo usarlo en clase..."></textarea>
+        </div>
+        <div class="kw-form-actions">
+          <button type="button" class="kw-btn kw-btn-soft" id="btnCancelRes">Cancelar</button>
+          <button type="submit" class="kw-btn kw-btn-primary" id="btnSaveRes">
+            <i class="fa-solid fa-floppy-disk" aria-hidden="true"></i>
+            <span>Guardar</span>
+          </button>
+        </div>
+      </form>
+
+      <div class="kw-filter-bar">
+        <div class="kw-filter-pills kw-scroll-pills" id="resFilterPills">
+          <button type="button" class="kw-pill is-active" data-res-cat="all">Todo</button>
+          <button type="button" class="kw-pill" data-res-cat="favs"><i class="fa-solid fa-heart" aria-hidden="true"></i> Guardados</button>
+          <button type="button" class="kw-pill" data-res-cat="pintar"><i class="fa-solid fa-palette" aria-hidden="true"></i> Para pintar</button>
+          <button type="button" class="kw-pill" data-res-cat="pdfs"><i class="fa-solid fa-file-pdf" aria-hidden="true"></i> PDFs y guías</button>
+          <button type="button" class="kw-pill" data-res-cat="videos"><i class="fa-solid fa-film" aria-hidden="true"></i> Videos</button>
+          <button type="button" class="kw-pill" data-res-cat="referencias"><i class="fa-solid fa-link" aria-hidden="true"></i> Referencias</button>
+        </div>
+        <div class="kw-res-tools">
+          <select id="selResAge" class="kw-select-xs" aria-label="Filtrar por edad">
+            <option value="all">Todas las edades</option>
+            <option value="3–5">3–5 años</option>
+            <option value="6–8">6–8 años</option>
+            <option value="9–12">9–12 años</option>
+          </select>
+          <div class="kw-search-box kw-search-sm">
+            <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+            <input type="search" id="inpResSearch" placeholder="Buscar lámina, PDF, video..." aria-label="Buscar recurso" />
+          </div>
+        </div>
+      </div>
+
+      <div class="kw-res-grid" id="resGrid"></div>
+    </div>
+  </div>
+
+  <!-- Modal vista previa rápida -->
+  <div class="wii-modal-backdrop is-hidden" id="resPreviewOverlay" role="dialog" aria-modal="true" aria-label="Vista previa del recurso">
+    <div class="kw-panel kw-res-modal">
+      <header class="kw-panel-head">
+        <div class="kw-ph-left">
+          <i class="fa-solid fa-eye kw-ph-ico" aria-hidden="true"></i>
+          <h2 id="resPreviewTitle">Vista previa</h2>
+        </div>
+        <div class="kw-ph-right">
+          <a id="resPreviewOpen" href="#" target="_blank" rel="noopener noreferrer" class="kw-chip-act is-primary">
+            <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i>
+            <span>Abrir</span>
+          </a>
+          <button type="button" class="kw-xs-btn" id="btnCloseResPreview" aria-label="Cerrar vista previa">
+            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+          </button>
+        </div>
+      </header>
+      <div class="kw-res-modal-body" id="resPreviewMedia"></div>
+      <p class="kw-res-modal-desc" id="resPreviewDesc"></p>
+    </div>
+  </div>
+
+  <script type="application/json" id="kwLocalResData" set:html={JSON.stringify(localResources)}></script>
 </section>
