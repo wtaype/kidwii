@@ -1,0 +1,59 @@
+---
+// src/core/componentes/Mobile.astro
+// Navegación móvil (<= 500px): Cabecera compacta + Dock inferior persistentes
+import wii from '@wii';
+import { configurar, esRutaActiva, RUTAS } from '@semillas';
+
+const currentPath = Astro.url.pathname;
+const itemsNav = configurar.navegacion;
+---
+
+<header class="kw-mob-head" id="kwMobHead" transition:persist="kw-mob-head" aria-label="Barra superior móvil">
+  <a href={RUTAS.horarios} class="kw-brand" data-nav-link data-astro-prefetch="hover">
+    <span class="kw-brand-logo">
+      <img src="/repowii/logo.jpg" alt={wii.app} class="kw-brand-img" />
+    </span>
+    <span class="kw-brand-text">Kids<span>Wii</span></span>
+  </a>
+
+  <div class="kw-mob-actions">
+    <span class="kw-sync-pill" data-sync-pill data-sync="local" title="Estado de sincronización">
+      <span class="kw-sync-dot" aria-hidden="true"></span>
+      <span data-sync-txt>Local</span>
+    </span>
+    <button type="button" class="kw-ico-btn" data-action="toggle-tema" aria-label="Cambiar tema" title="Cambiar tema">
+      <i class="fa-solid fa-moon" data-tema-ico aria-hidden="true"></i>
+    </button>
+    <button type="button" class="kw-ico-btn" data-action="open-about" aria-label="Acerca de Kidswii" title="Acerca de">
+      <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
+    </button>
+    <a
+      href={RUTAS.ajustes}
+      class:list={['kw-ico-btn', { 'is-active': esRutaActiva(RUTAS.ajustes, currentPath) }]}
+      data-nav-link
+      data-astro-prefetch="hover"
+      aria-label="Ajustes"
+      title="Ajustes"
+    >
+      <i class="fa-solid fa-sliders" aria-hidden="true"></i>
+    </a>
+  </div>
+</header>
+
+<nav class="kw-mob-nav" id="kwMobNav" transition:persist="kw-mob-nav" aria-label="Navegación móvil inferior">
+  {itemsNav.map((item) => {
+    const isActive = esRutaActiva(item.href, currentPath);
+    return (
+      <a
+        href={item.href}
+        class:list={['kw-mob-btn', { 'is-active': isActive }]}
+        data-nav-link
+        data-astro-prefetch="hover"
+        title={item.label}
+      >
+        <i class:list={['fa-solid', item.icono]} aria-hidden="true"></i>
+        <span>{item.short}</span>
+      </a>
+    );
+  })}
+</nav>

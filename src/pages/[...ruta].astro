@@ -1,0 +1,69 @@
+---
+// src/pages/[...ruta].astro
+// Enrutador único de Kidswii (100% español) — CSS aislado (?inline) + JS lazy por módulo
+import Principal from '@layouts/Principal.astro';
+import { configurar, RUTAS, TITULOS_PAGINA } from '@semillas';
+
+import HorariosPage from '@feature/horarios/HorariosPage.astro';
+import RecursosPage from '@feature/recursos/RecursosPage.astro';
+import JuegosPage from '@feature/juegos/JuegosPage.astro';
+import MusicaPage from '@feature/musica/MusicaPage.astro';
+import OracionPage from '@feature/oracion/OracionPage.astro';
+import AjustesPage from '@feature/ajustes/AjustesPage.astro';
+
+import horariosCss from '@feature/horarios/horarios.css?inline';
+import recursosCss from '@feature/recursos/recursos.css?inline';
+import juegosCss from '@feature/juegos/juegos.css?inline';
+import musicaCss from '@feature/musica/musica.css?inline';
+import oracionCss from '@feature/oracion/oracion.css?inline';
+import ajustesCss from '@feature/ajustes/ajustes.css?inline';
+
+const MODULOS = [
+  { id: 'horarios', page: HorariosPage, css: horariosCss },
+  { id: 'recursos', page: RecursosPage, css: recursosCss },
+  { id: 'juegos',   page: JuegosPage,   css: juegosCss },
+  { id: 'musica',   page: MusicaPage,   css: musicaCss },
+  { id: 'oracion',  page: OracionPage,  css: oracionCss },
+  { id: 'ajustes',  page: AjustesPage,  css: ajustesCss }
+] as const;
+
+export function getStaticPaths() {
+  return Object.entries(RUTAS).map(([modulo, href]) => ({
+    params: { ruta: href.replace(/^\//, '') || undefined },
+    props: { modulo }
+  }));
+}
+
+const { modulo } = Astro.props;
+const entry = MODULOS.find((m) => m.id === modulo) || MODULOS[0];
+const label = TITULOS_PAGINA[modulo as keyof typeof TITULOS_PAGINA] || modulo;
+const Page = entry.page;
+---
+
+<Principal titulo={`${configurar.app} · ${label}`} descripcion={`${configurar.slogan} — ${label}`} modulo={modulo} moduloCss={entry.css}>
+  <div id="kwModuloRoot" data-modulo={modulo} style="display:contents">
+    <Page />
+  </div>
+
+  {/* Carga lazy bajo demanda: cada ruta solo descarga su propio JS + soporta cleanup() al salir */}
+  <script>
+    const scripts = import.meta.glob('../feature/*/*.js');
+    const cargarModulo = async () => {
+      const root = document.getElementById('kwModuloRoot');
+      const mod = root?.dataset.modulo;
+      const ruta = mod ? `../feature/${mod}/${mod}.js` : '';
+      if (!root || !ruta || !scripts[ruta] || root.dataset.loaded === '1') return;
+      root.dataset.loaded = '1';
+      const loaded: any = await scripts[ruta]();
+      const fn = typeof loaded?.init === 'function' ? loaded.init : loaded?.default?.init;
+      if (typeof fn === 'function') {
+        const cleanup = await fn();
+        if (typeof cleanup === 'function') (window as any).__kwCleanup = cleanup;
+      }
+    };
+
+    let ranOnce = false;
+    document.addEventListener('astro:page-load', () => { ranOnce = true; cargarModulo(); });
+    if (document.readyState === 'complete' && !ranOnce) cargarModulo();
+  </script>
+</Principal>

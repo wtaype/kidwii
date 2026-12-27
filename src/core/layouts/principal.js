@@ -1,118 +1,73 @@
 // src/core/layouts/principal.js
-// ⚡ Orquestador SPA Global de TimeWii (Tema + Temporada + Idioma + Sidebar + AboutModal + Gestos + Título)
-import { navigate } from 'astro:transitions/client';
-import { configurar } from '@semillas';
-import { esRutaActiva } from '@core/rutas.js';
-import { getIdioma, getCoreLang, buildRuta, resolverRutaIdioma, getNextIdioma } from '@idioma';
-import { obtenerTema, alternarTema, escucharTemaSistema } from '@widev/tema.js';
-import { aplicarTemporada } from '@widev/temporada.js';
+// Orquestador SPA limpio de Kidswii (CERO sessionStorage · CERO JS de música en /)
+import { esRutaActiva, STORAGE_KEYS, HORAS_PERSIST, TEMA_COLORES } from '@semillas';
+import { getls, savels } from '@widev/storage.js';
+import { obtenerTema, alternarTema, escucharTemaSistema, syncTemaDOM } from '@widev/tema.js';
 import { iniciarGestosSwipe } from '@widev/gestos.js';
-import { tituloPro } from '@widev/tituloPro.js';
-import { PREF_KEYS, getBool, applyVisualPrefs } from '@widev/prefs.js';
-import { syncTitleWithTk, startGlobalTimekeeperTicker } from '@feature/general/lib/tituloTimekeeper.js';
 
-const KEY_SB = configurar.storageKeys?.sidebar || 'timewii_sidebar_collapsed';
-const KEY_LANG = 'timewii_lang_pref';
+const KEY_SB = STORAGE_KEYS.sidebar;
 
-function getActiveLang() {
-  return getIdioma(window.location.pathname);
+function syncMetaTema() {
+  const tema = document.documentElement.dataset.theme || obtenerTema();
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute('content', tema === 'noche' ? TEMA_COLORES.noche : TEMA_COLORES.luz);
 }
 
 export function syncTemaUI() {
-  const tema = document.documentElement.dataset.theme || obtenerTema();
-  const esNoche = tema === 'noche';
-  const t = getCoreLang(getActiveLang());
-  const icoCls = esNoche ? 'fa-solid fa-sun' : 'fa-solid fa-moon';
-  const lblTxt = esNoche ? (t.util?.temaNoche || 'Modo Luz') : (t.util?.temaLuz || 'Tema Noche');
-
-  document.querySelectorAll('[data-tema-ico]').forEach((el) => { el.className = icoCls; });
-  document.querySelectorAll('[data-tema-lbl]').forEach((el) => { el.textContent = lblTxt; });
+  syncTemaDOM(document.documentElement.dataset.theme || obtenerTema());
+  syncMetaTema();
 }
 
-export function syncSidebarCollapseUI() {
-  let pref = false;
-  try { pref = localStorage.getItem(KEY_SB) === 'true'; } catch {}
+export function syncSidebarUI() {
+  const pref = Boolean(getls(KEY_SB));
   const w = window.innerWidth;
-  const shouldCollapse = (w >= 501 && w <= 900) || (w >= 901 && pref);
-  const sb = document.getElementById('wiiSidebar');
-  const ma = document.querySelector('.wii-main-area');
-  document.documentElement.classList.toggle('wii-sidebar-is-collapsed', shouldCollapse);
-  sb?.classList.toggle('collapsed', shouldCollapse);
-  ma?.classList.toggle('collapsed', shouldCollapse);
-}
-
-export function syncIdiomaUI() {
-  const lang = getActiveLang();
-  const t = getCoreLang(lang);
-  document.documentElement.lang = lang;
-
-  document.querySelectorAll('[data-nav-link][data-base-href]').forEach((el) => {
-    const base = el.getAttribute('data-base-href') || '/';
-    el.setAttribute('href', buildRuta(base, lang));
-  });
-
-  document.querySelectorAll('[data-i18n-nav]').forEach((el) => {
-    const id = el.getAttribute('data-i18n-nav');
-    if (id && t.nav?.[id]?.label) el.textContent = t.nav[id].label;
-  });
-
-  document.querySelectorAll('[data-i18n-nav-sub]').forEach((el) => {
-    const id = el.getAttribute('data-i18n-nav-sub');
-    if (id && t.nav?.[id]?.sub) el.textContent = t.nav[id].sub;
-  });
-
-  document.querySelectorAll('[data-i18n-short]').forEach((el) => {
-    const id = el.getAttribute('data-i18n-short');
-    if (id && t.nav?.[id]?.short) el.textContent = t.nav[id].short;
-  });
-
-  document.querySelectorAll('[data-i18n-util]').forEach((el) => {
-    const key = el.getAttribute('data-i18n-util');
-    if (key && t.util?.[key]) el.textContent = t.util[key];
-  });
-
-  // Sincronizar AboutModal dinámicamente en ES o EN
-  document.querySelectorAll('[data-i18n-about]').forEach((el) => {
-    const key = el.getAttribute('data-i18n-about');
-    if (key && t.about?.[key]) el.textContent = t.about[key];
-  });
+  const collapsed = w > 900 && pref;
+  document.documentElement.classList.toggle('kw-collapsed', collapsed);
+  const ico = document.getElementById('icoCollapseSidebar');
+  if (ico) ico.className = `fa-solid ${collapsed ? 'fa-angles-right' : 'fa-angles-left'}`;
 }
 
 export function syncRutaActiva() {
   const path = window.location.pathname;
   document.querySelectorAll('[data-nav-link]').forEach((el) => {
-    const base = el.getAttribute('data-base-href') || el.getAttribute('href') || '/';
-    el.classList.toggle('active', esRutaActiva(base, path));
+    const href = el.getAttribute('href') || '/';
+    el.classList.toggle('is-active', esRutaActiva(href, path));
   });
 }
 
-function setModalAbout(abierto) {
+export function syncEstadoNubeUI(estado) {
+  const modo = estado?.modo || 'local';
+  const texto = estado?.texto || 'Local';
+  document.querySelectorAll('[data-sync-pill]').forEach((el) => el.setAttribute('data-sync', modo));
+  document.querySelectorAll('[data-sync-txt]').forEach((el) => { el.textContent = texto; });
+}
+
+function setAboutModal(open) {
   const modal = document.getElementById('modalAboutBackdrop');
   if (!modal) return;
-  modal.style.display = abierto ? 'flex' : 'none';
-  document.documentElement.classList.toggle('wii-modal-open', abierto);
-  document.body.classList.toggle('wii-modal-open', abierto);
+  modal.classList.toggle('is-hidden', !open);
+  modal.setAttribute('aria-hidden', open ? 'false' : 'true');
+  document.documentElement.classList.toggle('kw-modal-open', open);
+  document.body.classList.toggle('kw-modal-open', open);
 }
 
-function toggleIdioma() {
-  const current = getActiveLang();
-  const next = getNextIdioma(current);
-  try { localStorage.setItem(KEY_LANG, next); } catch {}
-  navigate(resolverRutaIdioma(window.location.pathname, next));
+function toggleSidebar() {
+  const next = !Boolean(getls(KEY_SB));
+  savels(KEY_SB, next, HORAS_PERSIST);
+  syncSidebarUI();
 }
 
-if (typeof window !== 'undefined' && !window.__wiAppDelegated) {
-  window.__wiAppDelegated = true;
+if (typeof window !== 'undefined' && !window.__kwShellBound) {
+  window.__kwShellBound = true;
 
   escucharTemaSistema(() => syncTemaUI());
-  window.addEventListener('witema-changed', syncTemaUI);
-  ['(max-width: 900px)', '(max-width: 500px)'].forEach((q) => {
-    window.matchMedia?.(q).addEventListener?.('change', syncSidebarCollapseUI);
-  });
+  window.addEventListener('witema-changed', () => syncTemaUI());
+  window.addEventListener('kw:sync', (e) => syncEstadoNubeUI(e.detail));
+  window.matchMedia?.('(max-width: 900px)').addEventListener?.('change', syncSidebarUI);
 
   document.addEventListener('click', (e) => {
     const target = e.target;
-    const actionBtn = target.closest?.('[data-action]');
+    const actionBtn = target?.closest?.('[data-action]');
     if (actionBtn) {
       const action = actionBtn.getAttribute('data-action');
       if (action === 'toggle-tema') {
@@ -121,69 +76,69 @@ if (typeof window !== 'undefined' && !window.__wiAppDelegated) {
         syncTemaUI();
         return;
       }
-      if (action === 'toggle-idioma') {
-        e.preventDefault();
-        toggleIdioma();
-        return;
-      }
       if (action === 'toggle-sidebar') {
         e.preventDefault();
-        const collapsed = localStorage.getItem(KEY_SB) === 'true';
-        localStorage.setItem(KEY_SB, collapsed ? 'false' : 'true');
-        syncSidebarCollapseUI();
+        toggleSidebar();
         return;
       }
       if (action === 'open-about') {
         e.preventDefault();
-        syncIdiomaUI();
-        setModalAbout(true);
+        setAboutModal(true);
         return;
       }
       if (action === 'close-about') {
         e.preventDefault();
-        setModalAbout(false);
+        setAboutModal(false);
         return;
       }
     }
-
-    if (target && target.id === 'modalAboutBackdrop') {
-      setModalAbout(false);
-      return;
-    }
-
-    const navBtn = target.closest?.('.wii-nav-dock-btn, .wii-nav-item');
-    if (navBtn && getBool(PREF_KEYS.haptics, true) && typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
-      navigator.vibrate(8);
+    if (target?.id === 'modalAboutBackdrop') {
+      setAboutModal(false);
     }
   });
 
+  // Único listener global Escape para modales y overlays de features
   document.addEventListener('keydown', (e) => {
-    if (e.altKey && (e.key === 'c' || e.key === 'C')) {
-      e.preventDefault();
-      const collapsed = localStorage.getItem(KEY_SB) === 'true';
-      localStorage.setItem(KEY_SB, collapsed ? 'false' : 'true');
-      syncSidebarCollapseUI();
-    } else if (e.altKey && (e.key === 'l' || e.key === 'L')) {
+    if (e.altKey && (e.key === 'l' || e.key === 'L')) {
       e.preventDefault();
       alternarTema();
       syncTemaUI();
-    } else if (e.key === 'Escape') {
-      const modal = document.getElementById('modalAboutBackdrop');
-      if (modal && modal.style.display !== 'none') setModalAbout(false);
+      return;
+    }
+    if (e.altKey && (e.key === 'c' || e.key === 'C')) {
+      e.preventDefault();
+      toggleSidebar();
+      return;
+    }
+    if (e.key === 'Escape') {
+      const about = document.getElementById('modalAboutBackdrop');
+      if (about && !about.classList.contains('is-hidden')) {
+        setAboutModal(false);
+        return;
+      }
+      window.dispatchEvent(new CustomEvent('kw:escape'));
+    }
+  });
+
+  // Desconectar suscripciones del módulo saliente (ahorra lecturas Firestore)
+  document.addEventListener('astro:before-swap', () => {
+    if (typeof window.__kwCleanup === 'function') {
+      try { window.__kwCleanup(); } catch {}
+      window.__kwCleanup = null;
     }
   });
 }
 
 function initShell() {
-  applyVisualPrefs();
-  aplicarTemporada(configurar.timeline, 'wiParticles');
-  syncIdiomaUI();
   syncTemaUI();
-  syncSidebarCollapseUI();
+  syncSidebarUI();
   syncRutaActiva();
-  iniciarGestosSwipe();
-  startGlobalTimekeeperTicker();
-  tituloPro(undefined, syncTitleWithTk);
+  iniciarGestosSwipe({
+    selectorNav: '.kw-mob-nav a[href], .kw-side-nav a[href]',
+    excluir: 'input, textarea, select, button, a, iframe, canvas, progress, .kw-scroll-pills, .kw-day-pills, .no-swipe, [data-no-swipe]'
+  });
+  // Hook liviano (0 KB de JS de música si el usuario aún no abrió /musica)
+  window.__kwPlayer?.syncVisibility?.();
 }
 
 let shellLoadedOnce = false;

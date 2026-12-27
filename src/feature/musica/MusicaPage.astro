@@ -1,0 +1,10 @@
+---
+// src/feature/musica/MusicaPage.astro (Stub Fase 2 — se implementa en Fase 4C)
+import { leerPistasMusica } from '@semillas/media.server.js';
+const tracks = leerPistasMusica();
+---
+<section class="kw-panel kw-stub">
+  <span class="kw-stub-ico"><i class="fa-solid fa-music" aria-hidden="true"></i></span>
+  <h2>Música · Próximamente Fase 4C</h2>
+  <p class="kw-tiny-lbl">{tracks.length} pistas listas en public/repowii/lista/.</p>
+</section>

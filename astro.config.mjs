@@ -35,7 +35,6 @@ export default defineConfig({
         output: {
           manualChunks(id) {
             const norm = id.replace(/\\/g, '/');
-            if (norm.includes('/node_modules/firebase/')) return 'firebase';
             if (norm.includes('/node_modules/astro/')) return 'astro-core';
             if (
               norm.includes('/src/core/widev/') ||

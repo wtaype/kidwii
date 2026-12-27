@@ -1,0 +1,72 @@
+---
+// src/core/componentes/Sidebar.astro
+// Barra lateral persistente (0ms SPA) · Colapsable · Estado nube en vivo
+import wii from '@wii';
+import { configurar, esRutaActiva, RUTAS } from '@semillas';
+
+const currentPath = Astro.url.pathname;
+const itemsNav = configurar.navegacion;
+---
+
+<aside class="kw-sidebar" id="kwSidebar" transition:persist="kw-sidebar" aria-label="Navegación Kidswii">
+  <a href={RUTAS.horarios} class="kw-side-brand" data-nav-link data-astro-prefetch="hover" title={wii.app}>
+    <span class="kw-brand-logo">
+      <img src="/repowii/logo.jpg" alt={wii.app} class="kw-brand-img" />
+    </span>
+    <div class="kw-brand-copy">
+      <strong>Kids<span>Wii</span></strong>
+      <small>{wii.slogan}</small>
+    </div>
+  </a>
+
+  <nav class="kw-side-nav" aria-label="Módulos">
+    {itemsNav.map((item) => {
+      const isActive = esRutaActiva(item.href, currentPath);
+      return (
+        <a
+          href={item.href}
+          class:list={['kw-side-item', { 'is-active': isActive }]}
+          data-nav-link
+          data-astro-prefetch="hover"
+          title={`${item.label} — ${item.sub}`}
+        >
+          <span class="kw-side-ico" aria-hidden="true">
+            <i class:list={['fa-solid', item.icono]}></i>
+          </span>
+          <span class="kw-side-meta">
+            <strong>{item.label}</strong>
+            <small>{item.sub}</small>
+          </span>
+        </a>
+      );
+    })}
+  </nav>
+
+  <div class="kw-side-foot">
+    <button type="button" class="kw-util-btn" data-action="toggle-tema" title="Cambiar tema Luz o Noche (Alt+L)">
+      <i class="fa-solid fa-moon" data-tema-ico aria-hidden="true"></i>
+      <span data-tema-txt data-luz="Modo Luz" data-noche="Modo Noche">Modo Noche</span>
+    </button>
+
+    <button type="button" class="kw-util-btn" data-action="open-about" title="Información de Kidswii">
+      <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
+      <span>Acerca de</span>
+    </button>
+
+    <a
+      href={RUTAS.ajustes}
+      class:list={['kw-util-btn', { 'is-active': esRutaActiva(RUTAS.ajustes, currentPath) }]}
+      data-nav-link
+      data-astro-prefetch="hover"
+      title="Ajustes y preferencias"
+    >
+      <i class="fa-solid fa-sliders" aria-hidden="true"></i>
+      <span>Ajustes</span>
+    </a>
+
+    <button type="button" class="kw-util-btn" id="btnCollapseSidebar" data-action="toggle-sidebar" title="Colapsar barra lateral (Alt+C)">
+      <i class="fa-solid fa-angles-left" id="icoCollapseSidebar" aria-hidden="true"></i>
+      <span>Colapsar</span>
+    </button>
+  </div>
+</aside>

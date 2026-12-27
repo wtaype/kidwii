@@ -1,0 +1,266 @@
+---
+// src/feature/horarios/HorariosPage.astro
+// Fiel al diseño de 8.astro + chips rápidos de equipo + copiar mes ant. + 3 ovejas lazy al clic
+import { leerOvejas } from '@semillas/media.server.js';
+
+const ovejas = leerOvejas();
+const ovejaInicial = ovejas[0] || {
+  mode: 'prep',
+  label: 'Preparando',
+  badge: 'Ovejita Kids',
+  src: '',
+  poster: '/repowii/logo.jpg'
+};
+---
+
+<section class="kw-hor-view" aria-label="Horarios y asistencia">
+  <!-- FILA 1: Poster PNG amplio (IZQ) + Editor inteligente del día (DER) -->
+  <div class="kw-hor-top">
+    <article class="kw-panel kw-panel-poster">
+      <header class="kw-panel-head">
+        <div class="kw-ph-left">
+          <i class="fa-solid fa-image kw-ph-ico is-sun" aria-hidden="true"></i>
+          <h2>Poster PNG en vivo</h2>
+          <div class="kw-month-mini" aria-label="Selector de mes y año">
+            <button type="button" class="kw-xs-btn" id="btnMonthPrev" aria-label="Mes anterior">
+              <i class="fa-solid fa-chevron-left" aria-hidden="true"></i>
+            </button>
+            <strong id="lblMonthShort">Diciembre 2026</strong>
+            <button type="button" class="kw-xs-btn" id="btnMonthNext" aria-label="Mes siguiente">
+              <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
+            </button>
+          </div>
+        </div>
+
+        <div class="kw-ph-right">
+          <div class="kw-pill-strip" id="posterThemeGroup" title="Estilo de color del poster">
+            <button type="button" class="kw-mini-pill is-active" data-poster-theme="turnos">Turnos</button>
+            <button type="button" class="kw-mini-pill" data-poster-theme="img1">Original</button>
+            <button type="button" class="kw-mini-pill" data-poster-theme="pastel">Pastel</button>
+          </div>
+          <div class="kw-pill-strip" id="posterRatioGroup" title="Proporción">
+            <button type="button" class="kw-mini-pill is-active" data-poster-ratio="wide">16:9</button>
+            <button type="button" class="kw-mini-pill" data-poster-ratio="tall">4:5</button>
+          </div>
+        </div>
+      </header>
+
+      <div class="kw-poster-stage">
+        <canvas id="kwPosterCanvas" width="1920" height="1080" aria-label="Vista previa real del poster mensual"></canvas>
+      </div>
+
+      <div class="kw-poster-bar">
+        <input type="text" id="inpPosterTitle" class="kw-inp-sm" value="SERVICIO KIDS" maxlength="40" aria-label="Título del poster" placeholder="Título" />
+        <div class="kw-poster-acts">
+          <button type="button" class="kw-act-btn" id="btnCopyWaText" title="Compartir horario">
+            <i class="fa-solid fa-share-nodes" aria-hidden="true"></i>
+            <span>Compartir</span>
+          </button>
+          <button type="button" class="kw-act-btn" id="btnCopyPosterImg" title="Copiar imagen PNG">
+            <i class="fa-solid fa-copy" aria-hidden="true"></i>
+            <span>Copiar</span>
+          </button>
+          <button type="button" class="kw-act-btn is-primary" id="btnDownloadPoster" title="Descargar poster PNG">
+            <i class="fa-solid fa-download" aria-hidden="true"></i>
+            <span>Descargar</span>
+          </button>
+        </div>
+      </div>
+    </article>
+
+    <article class="kw-panel kw-panel-rol">
+      <header class="kw-panel-head">
+        <div class="kw-ph-left">
+          <i class="fa-solid fa-calendar-check kw-ph-ico is-mint" aria-hidden="true"></i>
+          <h2 id="rolSmartTitle">Mañana · Dom 27</h2>
+          <span class="kw-smart-badge" id="rolSmartBadge">Mañana</span>
+        </div>
+        <div class="kw-ph-right">
+          <button type="button" class="kw-chip-act" id="btnCopyPrevDay" title="Copiar servidores del día anterior">
+            <i class="fa-solid fa-copy" aria-hidden="true"></i>
+            <span>Copiar ant.</span>
+          </button>
+          <button type="button" class="kw-chip-act" id="btnCopyPrevMonth" title="Copiar rol del mes anterior">
+            <i class="fa-solid fa-clone" aria-hidden="true"></i>
+            <span>Mes ant.</span>
+          </button>
+          <div class="kw-seg-mini" role="group" aria-label="Vista del editor">
+            <button type="button" class="kw-seg-btn is-active" id="btnModeDay" title="Solo 4 servicios del día">Día</button>
+            <button type="button" class="kw-seg-btn" id="btnModeMonth" title="Tabla completa del mes">Mes</button>
+          </div>
+          <button type="button" class="kw-chip-act" id="btnRestoreSeed" title="Restaurar ejemplo de diciembre">
+            <i class="fa-solid fa-rotate-left" aria-hidden="true"></i>
+            <span>Ej. Dic</span>
+          </button>
+        </div>
+      </header>
+
+      <div class="kw-sat-bar" aria-label="Sábados del mes">
+        <span class="kw-sat-lbl">
+          <i class="fa-solid fa-calendar-plus" aria-hidden="true"></i>
+          Sábados:
+        </span>
+        <div class="kw-sat-chips" id="satChips"></div>
+        <button type="button" class="kw-chip-act kw-roster-tog" id="btnToggleRosterChips" title="Mostrar u ocultar chips rápidos del equipo">
+          <i class="fa-solid fa-users" aria-hidden="true"></i>
+          <span>Equipo</span>
+        </button>
+      </div>
+
+      <div class="kw-roster-strip is-hidden" id="rosterChipsWrap" aria-label="Agregar servidor en 1 toque">
+        <div class="kw-roster-chips" id="rosterChips"></div>
+      </div>
+
+      <div class="kw-day-pills-wrap" id="dayPillsWrap">
+        <div class="kw-day-pills kw-scroll-pills" id="dayPills" role="tablist" aria-label="Días activos del mes"></div>
+      </div>
+
+      <div class="kw-day-services" id="dayServicesWrap"></div>
+
+      <div class="kw-table-wrap is-hidden" id="monthTableWrap">
+        <div class="kw-table-scroll">
+          <table class="kw-table" id="horTable">
+            <thead id="horTableHead"></thead>
+            <tbody id="horTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </article>
+  </div>
+
+  <!-- FILA 2: Registro de asistencias (IZQ) + KidsKeeper ovejas lazy (DER) -->
+  <div class="kw-hor-bottom" id="horBottomGrid">
+    <article class="kw-panel kw-att-panel">
+      <header class="kw-panel-head">
+        <div class="kw-ph-left">
+          <i class="fa-solid fa-clipboard-check kw-ph-ico is-mint" aria-hidden="true"></i>
+          <h2>Registro de asistencias</h2>
+        </div>
+        <div class="kw-ph-right">
+          <select id="selStatsScope" class="kw-select-xs" aria-label="Filtrar asistencia por fecha">
+            <option value="all">Todo el mes</option>
+          </select>
+          <button type="button" class="kw-act-ico" id="btnSyncAttFromRol" aria-label="Sincronizar Presentes con el rol" title="Cargar nombres del rol a Presentes">
+            <i class="fa-solid fa-arrows-rotate" aria-hidden="true"></i>
+          </button>
+        </div>
+      </header>
+
+      <div class="kw-panel-body kw-att-body">
+        <div class="kw-kpi-strip">
+          <div class="kw-kpi is-success"><strong id="statPresent">0</strong><span>Presentes</span></div>
+          <div class="kw-kpi is-error"><strong id="statAbsent">0</strong><span>Ausentes</span></div>
+          <div class="kw-kpi is-violet"><strong id="statSats">0</strong><span>Sábados</span></div>
+          <div class="kw-kpi is-success"><strong id="statPct">0%</strong><span>Asist.</span></div>
+        </div>
+
+        <div class="kw-prog-row">
+          <span class="kw-tiny-lbl" id="lblAttSummary">Por defecto todos están en Presentes. Escribe en Ausentes si alguien faltó.</span>
+          <progress class="kw-prog" id="progAtt" max="100" value="0"></progress>
+        </div>
+
+        <div class="kw-att-split">
+          <div class="kw-att-media">
+            <div class="kw-att-stage">
+              <canvas id="kwAttCanvas" width="1200" height="800" aria-label="Vista previa de imagen de asistencia"></canvas>
+            </div>
+            <div class="kw-att-actions">
+              <input type="text" id="inpAttTitle" class="kw-inp-sm kw-att-title-inp" value="ASISTENCIA 3 - 5 AÑOS" maxlength="44" aria-label="Título de la imagen de asistencia" placeholder="Ej: Asistencia 3 - 5 años" />
+              <div class="kw-poster-acts">
+                <button type="button" class="kw-act-btn" id="btnShareAttImg" title="Compartir imagen de asistencia">
+                  <i class="fa-solid fa-share-nodes" aria-hidden="true"></i>
+                  <span>Compartir</span>
+                </button>
+                <button type="button" class="kw-act-btn" id="btnCopyAttImg" title="Copiar imagen de asistencia">
+                  <i class="fa-solid fa-copy" aria-hidden="true"></i>
+                  <span>Copiar</span>
+                </button>
+                <button type="button" class="kw-act-btn is-primary" id="btnDownloadAttImg" title="Descargar PNG de asistencia">
+                  <i class="fa-solid fa-download" aria-hidden="true"></i>
+                  <span>Descargar</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="kw-att-ta-stack">
+            <div class="kw-att-box is-P">
+              <div class="kw-att-box-head">
+                <i class="kw-dot kw-dot-lg is-P" aria-hidden="true"></i>
+                <strong>Presentes</strong>
+                <span class="kw-col-cnt" id="cntLogP">0</span>
+              </div>
+              <textarea id="taPresentes" rows="5" placeholder="Todos los del día (uno por línea)..." aria-label="Lista de presentes"></textarea>
+            </div>
+            <div class="kw-att-box is-A">
+              <div class="kw-att-box-head">
+                <i class="kw-dot kw-dot-lg is-A" aria-hidden="true"></i>
+                <strong>Ausentes</strong>
+                <span class="kw-col-cnt" id="cntLogA">0</span>
+              </div>
+              <textarea id="taAusentes" rows="4" placeholder="Vacío por defecto. Escribe si alguien faltó..." aria-label="Lista de ausentes"></textarea>
+            </div>
+          </div>
+        </div>
+      </div>
+    </article>
+
+    <!-- KidsKeeper: 3 ovejas optimizadas (0.55 MB total), carga LAZY solo al clic -->
+    <article class="kw-panel kw-keeper-panel" id="kidsKeeperPanel">
+      <header class="kw-panel-head">
+        <div class="kw-ph-left">
+          <i class="fa-solid fa-heart kw-ph-ico is-sun" aria-hidden="true"></i>
+          <h2>KidsKeeper</h2>
+        </div>
+        <div class="kw-keeper-modes" role="group" aria-label="Estado del servicio">
+          {ovejas.map((o, i) => (
+            <button
+              type="button"
+              class:list={['kw-kmode-btn', { 'is-active': i === 0 }]}
+              data-kmode={o.mode}
+              data-ksrc={o.src}
+              data-kposter={o.poster}
+              data-kbadge={o.badge}
+              data-klabel={o.label}
+            >
+              {o.label}
+            </button>
+          ))}
+        </div>
+      </header>
+
+      <div class="kw-panel-body kw-keeper-body">
+        <div class="kw-keeper-clocks">
+          <div><small>Inicio</small><strong id="kpStart">--:--</strong></div>
+          <div class="is-mid"><small id="kpStateLbl">{ovejaInicial.label}</small><strong id="kpElapsed">00:00:00</strong></div>
+          <div><small>Hora actual</small><strong id="kpNow">--:--:--</strong></div>
+        </div>
+
+        <button type="button" class="kw-sheep-wrap" id="btnKeeperPlay" title="Toca para animar la ovejita" aria-label="Reproducir animación de ovejita">
+          <video
+            id="kpVideo"
+            class="kw-sheep-video"
+            loop
+            muted
+            playsinline
+            preload="none"
+            poster={ovejaInicial.poster}
+          ></video>
+          <span class="kw-sheep-play" id="kpPlayHint" aria-hidden="true">
+            <i class="fa-solid fa-play"></i>
+          </span>
+          <span class="kw-sheep-badge">
+            <i class="fa-solid fa-seedling" aria-hidden="true"></i>
+            <span id="kpBadgeTxt">{ovejaInicial.badge}</span>
+          </span>
+        </button>
+
+        <button type="button" class="kw-keeper-quote" id="btnKeeperQuote" title="Toca para ver otra frase de ánimo">
+          <span id="kpQuoteTxt">“En lugares de delicados pastos me hará descansar.” — Salmo 23:2</span>
+        </button>
+      </div>
+    </article>
+  </div>
+
+  <script type="application/json" id="kwOvejasData" set:html={JSON.stringify(ovejas)}></script>
+</section>

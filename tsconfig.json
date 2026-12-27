@@ -5,7 +5,7 @@
       "@/*": ["./src/*"],
       "@wii": ["./src/wii.js"],
       "@core/*": ["./src/core/*"],
-      "@servicios/*": ["./src/servicios/*"],
+      "@servicios/*": ["./src/core/servicios/*"],
       "@componentes/*": ["./src/core/componentes/*"],
       "@layouts/*": ["./src/core/layouts/*"],
       "@wicss/*": ["./src/core/wicss/*"],

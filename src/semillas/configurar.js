@@ -1,0 +1,89 @@
+// src/semillas/configurar.js
+// Fuente única de verdad: rutas, navegación, claves localStorage y nombres Firestore (100% español)
+import wii from '../wii.js';
+
+export const RUTAS = {
+  horarios: '/',
+  recursos: '/recursos',
+  juegos: '/juegos',
+  musica: '/musica',
+  oracion: '/oracion',
+  ajustes: '/ajustes'
+};
+
+export const NAVEGACION = [
+  { id: 'horarios', href: RUTAS.horarios, label: 'Horarios', short: 'Horarios', sub: 'Poster, rol y asist.', icono: 'fa-calendar-days' },
+  { id: 'recursos', href: RUTAS.recursos, label: 'Recursos', short: 'Recursos', sub: 'Guías y dinámicas',   icono: 'fa-book-open' },
+  { id: 'juegos',   href: RUTAS.juegos,   label: 'Juegos',   short: 'Juegos',   sub: 'Trivia, timer y más', icono: 'fa-gamepad' },
+  { id: 'musica',   href: RUTAS.musica,   label: 'Música',   short: 'Música',   sub: 'Alabanza y calma',    icono: 'fa-music' },
+  { id: 'oracion',  href: RUTAS.oracion,  label: 'Oración',  short: 'Oración',  sub: 'Muro y promesas',     icono: 'fa-hands-praying' }
+];
+
+export const TITULOS_PAGINA = {
+  horarios: 'Horarios',
+  recursos: 'Recursos',
+  juegos: 'Juegos',
+  musica: 'Música',
+  oracion: 'Oración',
+  ajustes: 'Ajustes'
+};
+
+export const COL_FIRESTORE = {
+  kidswii: 'kidswii',
+  horarios: 'horarios',
+  recursos: 'recursos',
+  oraciones: 'oraciones'
+};
+
+export const DOC_AJUSTES = 'ajustes';
+
+// Claves únicas en localStorage (via savels/getls — CERO sessionStorage)
+export const STORAGE_KEYS = {
+  tema: 'witema',
+  sidebar: 'kw_sidebar',
+  ajustes: 'kw_ajustes_v1',
+  horarioPrefijo: 'kw_hor_',
+  recursosCache: 'kw_rec_cache_v1',
+  recursosCustom: 'kw_rec_local_v1',
+  recursosFavs: 'kw_res_favs_v1',
+  oracionesCache: 'kw_ora_cache_v1',
+  orandoMio: 'kw_orando_mio_v1',
+  citasLikes: 'kw_citas_likes_v1',
+  musicaLikes: 'kw_music_likes_v1',
+  triviaScore: 'kw_trivia_score_v1',
+  posterPrefs: 'kw_poster_prefs_v1',
+  pinDesbloqueado: 'kw_pin_ok_v1'
+};
+
+export const HORAS_PERSIST = 24 * 365;
+
+export const TEMA_COLORES = {
+  luz: '#eef7ff',
+  noche: '#071322'
+};
+
+export const MESES_ES = [
+  'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
+  'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'
+];
+
+export const normalizarRuta = (path = '/') => {
+  const clean = String(path || '/').split('?')[0].split('#')[0].replace(/\/+$/, '');
+  return clean || '/';
+};
+
+export const esRutaActiva = (href = '/', currentPath = '/') =>
+  normalizarRuta(href) === normalizarRuta(currentPath);
+
+export const configurar = {
+  ...wii,
+  anio: '2026',
+  temaDefecto: 'luz',
+  coloresTema: TEMA_COLORES,
+  rutas: RUTAS,
+  navegacion: NAVEGACION,
+  storageKeys: STORAGE_KEYS,
+  logo: '/repowii/logo.jpg'
+};
+
+export default configurar;

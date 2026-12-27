@@ -1,0 +1,10 @@
+---
+// src/feature/ajustes/AjustesPage.astro (Stub Fase 2 — se implementa en Fase 4E)
+import { obtenerResumenMedios } from '@semillas/media.server.js';
+const resumen = obtenerResumenMedios();
+---
+<section class="kw-panel kw-stub">
+  <span class="kw-stub-ico"><i class="fa-solid fa-sliders" aria-hidden="true"></i></span>
+  <h2>Ajustes · Próximamente Fase 4E</h2>
+  <p class="kw-tiny-lbl">{resumen.totalPistas} audios · {resumen.totalRecursosLocales} recursos locales · {resumen.totalOvejas} ovejitas.</p>
+</section>
