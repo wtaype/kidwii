@@ -20,12 +20,21 @@ export const NAVEGACION = [
 ];
 
 export const TITULOS_PAGINA = {
-  horarios: 'Horarios',
+  horarios: 'Actualizar Asistencia',
   recursos: 'Recursos',
   juegos: 'Juegos',
   musica: 'Música',
   oracion: 'Oración',
   ajustes: 'Ajustes'
+};
+
+export const DESCRIPCIONES_PAGINA = {
+  horarios: '¡Hola equipo! Revisa los horarios en vivo, actualiza tu asistencia, descarga el póster PNG y comparte en un toque. 💛',
+  recursos: 'Láminas para colorear, guías, PDFs y materiales listos para clase en LCDP Kids. 🎨',
+  juegos: 'Trivia bíblica, versículos, adivinanzas, dinámicas y cronómetro para tus clases Kids. 🎮',
+  musica: 'Alabanzas y música instrumental lista para reproducir y acompañar cada momento. 🎵',
+  oracion: 'Comparte motivos de oración, ora por el equipo y recibe una promesa bíblica cada día. 🙏',
+  ajustes: 'Personaliza servicios, equipo maestro, estilos del póster y preferencias de Kidswii. ⚙️'
 };
 
 export const COL_FIRESTORE = {
@@ -54,6 +63,7 @@ export const STORAGE_KEYS = {
   posterPrefs: 'kw_poster_prefs_v1',
   likesCache: 'kw_likes_cache_v1',
   likesMios: 'kw_likes_mios_v1',
+  syncPendientes: 'kw_sync_pend_v1',
   pinDesbloqueado: 'kw_pin_ok_v1'
 };
 

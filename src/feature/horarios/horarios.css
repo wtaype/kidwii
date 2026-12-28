@@ -122,6 +122,7 @@
   transition: border-color var(--tr_f), color var(--tr_f), background var(--tr_f);
 }
 .kw-act-btn:hover { border-color: var(--mco); color: var(--txe); }
+.kw-act-btn.is-ico-only { width: 30px; padding: 0; }
 .kw-act-btn.is-wa { border-color: rgba(22, 163, 74, 0.45); color: #16a34a; }
 :root[data-theme="noche"] .kw-act-btn.is-wa { color: #4ade80; border-color: rgba(74, 222, 128, 0.35); }
 .kw-act-btn.is-wa:hover { background: rgba(22, 163, 74, 0.14); border-color: #16a34a; }
@@ -142,6 +143,10 @@
   flex-shrink: 0;
 }
 .kw-act-ico:hover { border-color: var(--mco); color: var(--txe); }
+.kw-refresh-btn.is-offline { border-color: #f59e0b; color: #d97706; background: rgba(245, 158, 11, 0.12); }
+:root[data-theme="noche"] .kw-refresh-btn.is-offline { color: #fbbf24; }
+.kw-refresh-btn.is-spinning i { animation: kwHorSpin 0.65s linear infinite; }
+@keyframes kwHorSpin { to { transform: rotate(360deg); } }
 
 /* ── Rol inteligente (DER) ────────────────────────────────────────────────── */
 .kw-smart-badge {
@@ -232,6 +237,17 @@
 .kw-day-pill.is-sat { border-color: rgba(139, 92, 246, 0.45); color: var(--kw-violet); }
 .kw-day-pill.is-next { border-color: var(--kw-sun); }
 .kw-day-pill.is-active { background: #0ea5e9; border-color: #0ea5e9; color: #fff; }
+.kw-clone-bar {
+  margin-top: 6px;
+  padding: 6px 9px;
+  border-radius: 1vh;
+  border: 1px dashed rgba(14, 165, 233, 0.45);
+  background: rgba(14, 165, 233, 0.06);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
 
 .kw-day-services {
   padding: 8px 12px 12px;
@@ -257,8 +273,25 @@
 .kw-srv-mini.is-s4 { border-left-color: var(--kw-violet); }
 .kw-srv-mini.is-special { background: rgba(148, 163, 184, 0.20); border-color: rgba(100, 116, 139, 0.5); }
 
-.kw-srv-mini-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
-.kw-srv-mini-head strong { font-size: 0.8rem; font-weight: 800; color: var(--tx1); }
+.kw-srv-mini-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-width: 0; }
+.kw-srv-mini-head strong {
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: var(--tx1);
+  flex: 0 1 auto;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.kw-inline-btns {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 5px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
 .kw-srv-mini textarea {
   width: 100%;
   min-height: 78px;
@@ -269,18 +302,57 @@
   resize: vertical;
 }
 
+.kw-sugg-row {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+}
+.kw-sugg-chip {
+  height: 26px;
+  min-width: 0;
+  max-width: 96px;
+  padding: 0 9px;
+  border-radius: 9999px;
+  border: 1px solid rgba(14, 165, 233, 0.35);
+  background: var(--bg-card);
+  color: var(--tx1);
+  font-size: 0.72rem;
+  font-weight: 600;
+  font-family: var(--ff_P);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex-shrink: 1;
+  cursor: pointer;
+  transition: transform var(--tr_f), border-color var(--tr_f), background var(--tr_f);
+}
+.kw-sugg-chip strong { color: #0284c7; font-weight: 800; }
+:root[data-theme="noche"] .kw-sugg-chip strong { color: #38bdf8; }
+.kw-sugg-chip:hover { border-color: #0ea5e9; background: rgba(14, 165, 233, 0.10); }
+.kw-sugg-chip:active { transform: scale(0.94); }
+
+.kw-srv-ico-btn,
 .kw-srv-star-btn {
   width: 28px;
   height: 28px;
+  flex-shrink: 0;
   border-radius: 50%;
   border: 1px solid var(--border);
   background: var(--bg-card);
-  color: var(--tx3);
+  color: var(--tx2);
   display: inline-grid;
   place-items: center;
   font-size: 0.74rem;
   cursor: pointer;
+  transition: border-color var(--tr_f), color var(--tr_f), background var(--tr_f);
 }
+.kw-srv-ico-btn:hover { border-color: #0ea5e9; color: #0284c7; }
+:root[data-theme="noche"] .kw-srv-ico-btn:hover { color: #38bdf8; }
+.kw-srv-star-btn { color: var(--tx3); }
 .kw-srv-star-btn:hover { border-color: var(--kw-sun); color: var(--kw-sun); }
 .kw-srv-star-btn.is-sun { background: var(--kw-sun-soft); border-color: var(--kw-sun); color: var(--kw-sun-hv); }
 :root[data-theme="noche"] .kw-srv-star-btn.is-sun { color: var(--kw-sun); }
@@ -389,8 +461,9 @@
 .kw-att-box textarea[readonly] { opacity: 0.82; cursor: default; }
 
 /* ── KidsKeeper (3 ovejas lazy) ───────────────────────────────────────────── */
-.kw-keeper-modes { display: inline-flex; gap: 3px; background: var(--inp); padding: 2px; border-radius: 9999px; border: 1px solid var(--border); }
-.kw-kmode-btn { border: none; background: transparent; color: var(--tx3); font-size: 0.67rem; font-weight: 700; padding: 3px 8px; border-radius: 9999px; cursor: pointer; white-space: nowrap; }
+.kw-keeper-panel .kw-panel-head { flex-wrap: nowrap; gap: 6px; padding: 9px 12px; }
+.kw-keeper-modes { display: inline-flex; gap: 2px; background: var(--inp); padding: 2px; border-radius: 9999px; border: 1px solid var(--border); flex-shrink: 0; }
+.kw-kmode-btn { border: none; background: transparent; color: var(--tx3); font-size: 0.68rem; font-weight: 700; font-family: var(--ff_P); padding: 4px 8px; border-radius: 9999px; cursor: pointer; white-space: nowrap; line-height: 1; }
 .kw-kmode-btn.is-active { background: var(--success); color: #fff; }
 .kw-keeper-body { gap: 9px; }
 .kw-keeper-clocks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; text-align: center; }
@@ -472,7 +545,9 @@
 @media (max-width: 500px) {
   .kw-panel-poster .kw-panel-head { flex-direction: column; align-items: center; padding: 10px; gap: 8px; }
   .kw-panel-poster .kw-ph-left,
-  .kw-panel-poster .kw-ph-right { width: 100%; justify-content: center; gap: 6px; }
+  .kw-panel-poster .kw-ph-right { width: 100%; justify-content: center; gap: 5px; flex-wrap: nowrap; }
+  .kw-panel-poster .kw-mini-pill { padding: 0 8px; font-size: 0.7rem; }
+  .kw-refresh-btn { width: 30px; height: 30px; font-size: 0.76rem; }
   .kw-poster-stage { min-height: 220px; padding: 8px; }
   .kw-poster-bar { padding: 8px 9px; gap: 6px; }
   .kw-poster-bar .kw-inp-sm { flex: 1 1 70px; min-width: 70px; padding: 6px 8px; font-size: 0.78rem; }
@@ -491,5 +566,9 @@
   .kw-roster-tog span { display: none; }
   .kw-att-stage { min-height: 190px; padding: 6px; }
   .kw-att-actions { justify-content: center; }
+  .kw-keeper-panel .kw-panel-head h2 { font-size: 0.86rem; }
+  .kw-kmode-btn { padding: 4px 7px; font-size: 0.66rem; }
+  .kw-day-pills { gap: 4px; }
+  .kw-day-pill { padding: 5px 8px; font-size: 0.72rem; }
   .kw-day-services { max-height: none; }
 }

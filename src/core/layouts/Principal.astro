@@ -17,15 +17,19 @@ interface Props {
   descripcion?: string;
   modulo?: string;
   moduloCss?: string;
+  imagen?: string;
 }
 
 const {
-  titulo = `${configurar.app} · ${configurar.slogan}`,
-  descripcion = 'Panel de iglesia infantil: poster PNG con QR, horarios, asistencias, recursos, juegos, música y oración.',
+  titulo = `${configurar.app} · Actualizar Asistencia`,
+  descripcion = '¡Hola equipo! Revisa los horarios en vivo, actualiza tu asistencia, descarga el póster PNG y comparte en un toque. 💛',
   modulo = '',
-  moduloCss = ''
+  moduloCss = '',
+  imagen = configurar.logo
 } = Astro.props;
 
+const urlCanon = new URL(Astro.url.pathname || '/', configurar.linkweb).href;
+const urlImg = new URL(imagen, configurar.linkweb).href;
 const colorLuz = TEMA_COLORES.luz;
 const colorNoche = TEMA_COLORES.noche;
 ---
@@ -36,13 +40,33 @@ const colorNoche = TEMA_COLORES.noche;
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <link rel="icon" type="image/x-icon" href="/favicon.ico" />
+    <link rel="apple-touch-icon" href={configurar.logo} />
     <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="canonical" href={urlCanon} />
     <title>{titulo}</title>
     <meta name="description" content={descripcion} />
     <meta name="theme-color" content={colorLuz} />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+
+    {/* Open Graph / WhatsApp / Redes sociales */}
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content={`${configurar.app} · ${configurar.slogan}`} />
+    <meta property="og:locale" content="es_PE" />
+    <meta property="og:url" content={urlCanon} />
+    <meta property="og:title" content={titulo} />
+    <meta property="og:description" content={descripcion} />
+    <meta property="og:image" content={urlImg} />
+    <meta property="og:image:secure_url" content={urlImg} />
+    <meta property="og:image:type" content="image/jpeg" />
+    <meta property="og:image:width" content="1080" />
+    <meta property="og:image:height" content="1080" />
+    <meta property="og:image:alt" content={`Logo ${configurar.app} · ${configurar.slogan}`} />
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content={titulo} />
+    <meta name="twitter:description" content={descripcion} />
+    <meta name="twitter:image" content={urlImg} />
 
     {/* Anti-FOUC compacto: lee 'witema' y 'kw_sidebar' (compatible con savels) sin sessionStorage */}
     <script is:inline define:vars={{ colorLuz, colorNoche }} data-astro-rerun>(function(){try{var d=document.documentElement,l=localStorage,g=l.getItem('witema'),t=g==='noche'||g==='luz'?g:matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches?'noche':'luz';d.dataset.theme=t;d.classList.toggle('noche',t==='noche');var m=document.querySelector('meta[name="theme-color"]');if(m)m.content=t==='noche'?colorNoche:colorLuz;var raw=l.getItem('kw_sidebar'),col=false;if(raw){try{var p=JSON.parse(raw);col=p&&typeof p==='object'&&'value' in p?p.value===true:p===true||p==='1'}catch(e){col=raw==='1'}}d.classList.toggle('kw-collapsed',innerWidth>900&&col)}catch(e){}})()</script>
@@ -109,7 +133,27 @@ const colorNoche = TEMA_COLORES.noche;
       import '@layouts/principal.js';
       if ('serviceWorker' in navigator && location.protocol === 'https:') {
         window.addEventListener('load', () => {
-          navigator.serviceWorker.register('/sw.js').catch(() => {});
+          const hadCtrl = Boolean(navigator.serviceWorker.controller);
+          let shownUpdate = false;
+          navigator.serviceWorker.addEventListener('controllerchange', () => {
+            if (!hadCtrl || shownUpdate) return;
+            shownUpdate = true;
+            const toast = document.createElement('button');
+            toast.type = 'button';
+            toast.className = 'kw-sw-toast';
+            toast.innerHTML = '<i class="fa-solid fa-rotate-right" aria-hidden="true"></i> Nueva versión lista · Toca para actualizar';
+            toast.addEventListener('click', () => location.reload());
+            document.body.appendChild(toast);
+          });
+          navigator.serviceWorker.register('/sw.js').then((reg) => {
+            let lastCheck = Date.now();
+            document.addEventListener('visibilitychange', () => {
+              if (document.visibilityState === 'visible' && Date.now() - lastCheck > 120000) {
+                lastCheck = Date.now();
+                reg.update().catch(() => {});
+              }
+            });
+          }).catch(() => {});
         });
       }
     </script>

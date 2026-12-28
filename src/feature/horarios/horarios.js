@@ -13,9 +13,11 @@ import {
   rangoMesIso,
   leerCacheLocal,
   leerDocSmart,
+  refrescarDoc,
   guardarDocDebounced,
   suscribirDoc,
   leerAjustes,
+  onEstadoNube,
   programarEnSmart
 } from '@servicios/db.js';
 import {
@@ -52,7 +54,7 @@ const parsePeople = (text) => {
     .map((t) => t.trim())
     .filter(Boolean)
     .map((raw) => {
-      let clean = raw;
+      let clean = raw.replace(/^[\s•·\-–—▪▸►]+/, '').trim();
       let isLeader = false;
       let role = '';
       if (/^\*/.test(clean) || /\*$/.test(clean)) {
@@ -66,7 +68,7 @@ const parsePeople = (text) => {
         role = match[2].trim();
         if (/maestr|lider|líder|coord/i.test(role)) isLeader = true;
       }
-      return { raw, name, role, isLeader, key: norm(name) };
+      return { raw: clean, name, role, isLeader, key: norm(name) };
     });
 };
 
@@ -77,6 +79,16 @@ const crearMesVacio = (y, m) => ({
   asistenciaDia: {},
   activo: true
 });
+
+const pickInitialMonth = (d = new Date()) => {
+  const y = d.getFullYear();
+  const m = d.getMonth();
+  const hoyIso = fechaIsoHoy(d);
+  if (getDaysOfWeek(y, m, 0).some((s) => s.iso >= hoyIso)) return { y, m };
+  const cached = leerCacheLocal(horCacheKey(mesClaveDe(y, m)), null);
+  if ((cached?.sabadosExtra || []).some((iso) => iso >= hoyIso)) return { y, m };
+  return m === 11 ? { y: y + 1, m: 0 } : { y, m: m + 1 };
+};
 
 export function init() {
   const today = new Date();
@@ -93,16 +105,21 @@ export function init() {
   let posterTheme = ['turnos', 'img1', 'pastel'].includes(savedPrefs.theme)
     ? savedPrefs.theme
     : (['turnos', 'img1', 'pastel'].includes(ajLocal.posterTema) ? ajLocal.posterTema : 'turnos');
-  let posterRatio = savedPrefs.ratio === 'tall' || ajLocal.posterRatio === 'tall' ? 'tall' : 'wide';
+  const isMovil = window.matchMedia?.('(max-width: 768px)')?.matches;
+  let ratioManual = Boolean(savedPrefs.ratioManual);
+  let posterRatio = ratioManual && ['wide', 'tall'].includes(savedPrefs.ratio)
+    ? savedPrefs.ratio
+    : (isMovil ? 'tall' : (ajLocal.posterRatio === 'tall' ? 'tall' : 'wide'));
 
   const inpPosterTitle = $('inpPosterTitle');
   const inpAttTitle = $('inpAttTitle');
   if (inpPosterTitle) inpPosterTitle.value = savedPrefs.title || ajLocal.posterTitulo || 'SERVICIO KIDS';
   if (inpAttTitle) inpAttTitle.value = savedPrefs.attTitle || ajLocal.asisTitulo || 'ASISTENCIA 3 - 5 AÑOS';
 
-  // ── Estado del mes visible ────────────────────────────────────────────────
-  let curYear = today.getFullYear();
-  let curMonth = today.getMonth();
+  // ── Estado del mes visible (auto-avanza al mes siguiente tras el último domingo) ─
+  const initM = pickInitialMonth(today);
+  let curYear = initM.y;
+  let curMonth = initM.m;
   let curSundays = getDaysOfWeek(curYear, curMonth, 0);
   let curSaturdays = getDaysOfWeek(curYear, curMonth, 6);
   let mesData = null;
@@ -119,6 +136,7 @@ export function init() {
     savels(STORAGE_KEYS.posterPrefs, {
       theme: posterTheme,
       ratio: posterRatio,
+      ratioManual,
       title: inpPosterTitle?.value ?? 'SERVICIO KIDS',
       attTitle: inpAttTitle?.value ?? 'ASISTENCIA 3 - 5 AÑOS'
     }, HORAS_PERSIST);
@@ -180,8 +198,22 @@ export function init() {
 
   const getDayAttRecord = (dayIso) => {
     if (!mesData.asistenciaDia) mesData.asistenciaDia = {};
-    if (mesData.asistenciaDia[dayIso]) return mesData.asistenciaDia[dayIso];
-    return { presentesTexto: getDayScheduledNames(dayIso).join('\n'), ausentesTexto: '' };
+    const rec = mesData.asistenciaDia[dayIso];
+    if (!rec || rec.presentesManual === false) {
+      return {
+        presentesTexto: getDayScheduledNames(dayIso).join('\n'),
+        ausentesTexto: rec?.ausentesTexto || '',
+        presentesManual: false
+      };
+    }
+    return rec;
+  };
+
+  const mesEstaVacio = () => {
+    const celdas = mesData?.celdas || {};
+    return !Object.values(celdas).some((dayObj) =>
+      Object.values(dayObj || {}).some((c) => String(c?.texto || '').trim().length > 0)
+    );
   };
 
   const getDayAttSets = (dayIso) => {
@@ -429,17 +461,19 @@ export function init() {
     const curCol = cols.find((c) => c.iso === selectedIso) || cols[0];
     const rel = getRelativeTag(curCol.iso);
 
+    const mesShort = MESES_ES[curMonth].slice(0, 3);
     const tEl = $('rolSmartTitle');
     const bEl = $('rolSmartBadge');
-    if (tEl) tEl.textContent = `${rel.prefix}${curCol.label}`;
+    if (tEl) tEl.textContent = `${rel.prefix}${curCol.label} ${mesShort}`;
     if (bEl) bEl.textContent = rel.badge;
 
     const pills = $('dayPills');
     if (pills) {
       pills.innerHTML = cols.map((c) => {
         const r = getRelativeTag(c.iso);
-        const tag = r.badge === 'Hoy' ? ' · Hoy' : r.badge === 'Mañana' ? ' · Mañana' : '';
-        return `<button type="button" class="kw-day-pill${c.isSat ? ' is-sat' : ''}${r.isNext ? ' is-next' : ''}${c.iso === selectedIso ? ' is-active' : ''}" data-day-iso="${c.iso}">${c.label}${tag}</button>`;
+        const tag = r.badge === 'Hoy' ? ' · Hoy' : r.badge === 'Mañana' ? ' · Mañ' : '';
+        const lbl = c.isSat ? `Sáb ${c.day}` : `${c.day} ${mesShort}`;
+        return `<button type="button" class="kw-day-pill${c.isSat ? ' is-sat' : ''}${r.isNext ? ' is-next' : ''}${c.iso === selectedIso ? ' is-active' : ''}" data-day-iso="${c.iso}">${lbl}${tag}</button>`;
       }).join('');
       pills.querySelectorAll('[data-day-iso]').forEach((b) => {
         b.addEventListener('click', () => {
@@ -453,33 +487,140 @@ export function init() {
 
     const wrap = $('dayServicesWrap');
     if (!wrap) return;
+    const getLineInfo = (ta) => {
+      const val = ta.value;
+      const pos = ta.selectionStart ?? val.length;
+      const start = val.lastIndexOf('\n', Math.max(0, pos - 1)) + 1;
+      const nextNl = val.indexOf('\n', pos);
+      const end = nextNl === -1 ? val.length : nextNl;
+      const rawLine = val.slice(start, end);
+      const lead = (rawLine.match(/^\s*/) || [''])[0];
+      const roleMatch = rawLine.match(/\s*(\((?:maestr[ao]|l[ií]der|coord[^)]*)\))\s*$/i);
+      const isStar = /^\s*\*/.test(rawLine) || /\*\s*$/.test(rawLine);
+      const clean = rawLine.replace(/\s*\([^)]*\)\s*$/g, '').replace(/^\s*\*+|\*+\s*$/g, '').trim();
+      return { start, end, lead, role: roleMatch ? ` ${roleMatch[1]}` : '', isStar, clean };
+    };
+
+    const suggestRoster = (ta) => {
+      const info = getLineInfo(ta);
+      const q = norm(info.clean);
+      if (q.length < 2) return { q, items: [] };
+      const curIdx = ta.value.slice(0, info.start).split('\n').length - 1;
+      const used = new Set();
+      ta.value.split('\n').forEach((l, i) => {
+        if (i === curIdx) return;
+        parsePeople(l).forEach((p) => { if (p.key) used.add(p.key); });
+      });
+      const starts = [];
+      const contains = [];
+      getMasterRoster().forEach((name) => {
+        const k = norm(name);
+        if (!k || k === q || used.has(k)) return;
+        if (k.startsWith(q)) starts.push(name);
+        else if (k.includes(q)) contains.push(name);
+      });
+      return { q, items: [...starts, ...contains].slice(0, 2) };
+    };
+
+    const fmtSugg = (name, q) => {
+      const n = norm(name);
+      const idx = n.indexOf(q);
+      if (idx < 0 || n.length !== name.length) return esc(name);
+      return `${esc(name.slice(0, idx))}<strong>${esc(name.slice(idx, idx + q.length))}</strong>${esc(name.slice(idx + q.length))}`;
+    };
+
+    const hideAllSuggs = () => {
+      wrap.querySelectorAll('[data-sugg]').forEach((el) => {
+        el.classList.add('is-hidden');
+        el.innerHTML = '';
+      });
+    };
+
+    const updateSuggs = (ta) => {
+      const sId = ta?.getAttribute('data-ta');
+      const box = sId ? wrap.querySelector(`[data-sugg="${sId}"]`) : null;
+      if (!box) return;
+      hideAllSuggs();
+      const { q, items } = suggestRoster(ta);
+      if (!items.length) return;
+      box.innerHTML = items
+        .map((name) => `<button type="button" class="kw-sugg-chip" data-sugg-pick="${esc(name)}">${fmtSugg(name, q)}</button>`)
+        .join('');
+      box.classList.remove('is-hidden');
+    };
+
     wrap.innerHTML = servicios.map((srv) => {
       const cell = getCell(selectedIso, srv.id);
       return `<div class="kw-srv-mini ${srv.cls}${cell.especial ? ' is-special' : ''}">
         <div class="kw-srv-mini-head">
           <strong>${esc(srv.nombre)}</strong>
           <div class="kw-inline-btns">
-            <button type="button" class="kw-chip-act" data-add-leader="${srv.id}" title="Marcar o quitar (Maestra) en la línea actual">
+            <div class="kw-sugg-row is-hidden" data-sugg="${srv.id}" role="group" aria-label="Sugerencias de equipo"></div>
+            <button type="button" class="kw-srv-ico-btn" data-add-leader="${srv.id}" title="Marcar o quitar (Maestra) en la línea actual" aria-label="Marcar o quitar Maestra">
               <i class="fa-solid fa-chalkboard-user" aria-hidden="true"></i>
-              <span>Maestro/a</span>
             </button>
-            <button type="button" class="kw-srv-star-btn${cell.especial ? ' is-sun' : ''}" data-sp="${srv.id}" aria-label="Marcar especial" title="Marcar servicio especial (gris)">
+            <button type="button" class="kw-srv-star-btn${cell.especial ? ' is-sun' : ''}" data-sp="${srv.id}" aria-label="Marcar noche" title="Marcar servicio de noche (gris)">
               <i class="fa-solid fa-star" aria-hidden="true"></i>
             </button>
           </div>
         </div>
-        <textarea data-ta="${srv.id}" rows="4" placeholder="Escribe libremente (uno por línea):&#10;Fresia (Maestra)&#10;Patricia&#10;Wendy" aria-label="${esc(srv.nombre)} ${esc(curCol.label)}">${esc(cell.texto)}</textarea>
+        <textarea data-ta="${srv.id}" rows="4" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="words" placeholder="Uno por línea...&#10;Ej: Nombre (Maestra)" aria-label="${esc(srv.nombre)} ${esc(curCol.label)}">${esc(cell.texto)}</textarea>
       </div>`;
     }).join('');
 
     wrap.querySelectorAll('[data-ta]').forEach((ta) => {
-      ta.addEventListener('focus', () => { activeTextarea = ta; });
+      ta.addEventListener('focus', () => { activeTextarea = ta; updateSuggs(ta); });
+      ta.addEventListener('click', () => updateSuggs(ta));
+      ta.addEventListener('keyup', (e) => {
+        if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) updateSuggs(ta);
+      });
+      ta.addEventListener('blur', () => {
+        const sId = ta.getAttribute('data-ta');
+        setTimeout(() => {
+          if (document.activeElement !== ta) {
+            const box = wrap.querySelector(`[data-sugg="${sId}"]`);
+            if (box) { box.classList.add('is-hidden'); box.innerHTML = ''; }
+          }
+        }, 80);
+      });
       ta.addEventListener('input', () => {
         const sId = ta.getAttribute('data-ta');
         getCell(selectedIso, sId).texto = ta.value;
+        $('cloneMonthBar')?.classList.toggle('is-hidden', !mesEstaVacio());
         persistMes();
         renderAttendance();
         schedulePosterDraw();
+        updateSuggs(ta);
+      });
+    });
+
+    wrap.querySelectorAll('[data-sugg]').forEach((box) => {
+      const sId = box.getAttribute('data-sugg');
+      box.addEventListener('mousedown', (e) => {
+        if (e.target.closest?.('[data-sugg-pick]')) e.preventDefault();
+      });
+      box.addEventListener('pointerdown', (e) => {
+        const btn = e.target.closest?.('[data-sugg-pick]');
+        if (!btn) return;
+        e.preventDefault();
+        const pick = btn.getAttribute('data-sugg-pick');
+        const ta = wrap.querySelector(`[data-ta="${sId}"]`);
+        if (!ta || !pick) return;
+        const info = getLineInfo(ta);
+        const nextLine = `${info.lead}${info.isStar ? '*' : ''}${pick}${info.isStar ? '*' : ''}${info.role}`;
+        const before = ta.value.slice(0, info.start);
+        const after = ta.value.slice(info.end);
+        ta.value = `${before}${nextLine}${after}`;
+        const nextCaret = before.length + nextLine.length;
+        ta.focus({ preventScroll: true });
+        ta.setSelectionRange(nextCaret, nextCaret);
+        getCell(selectedIso, sId).texto = ta.value;
+        $('cloneMonthBar')?.classList.toggle('is-hidden', !mesEstaVacio());
+        persistMes();
+        renderAttendance();
+        schedulePosterDraw();
+        box.classList.add('is-hidden');
+        box.innerHTML = '';
       });
     });
 
@@ -497,6 +638,7 @@ export function init() {
         else lines[lineIdx] = `${curLine} (Maestra)`;
         ta.value = lines.join('\n');
         getCell(selectedIso, sId).texto = ta.value;
+        $('cloneMonthBar')?.classList.toggle('is-hidden', !mesEstaVacio());
         persistMes();
         renderAttendance();
         schedulePosterDraw();
@@ -617,6 +759,16 @@ export function init() {
     syncKeeperVisible();
     renderSatBar();
     renderRosterChips();
+    const cloneBar = $('cloneMonthBar');
+    if (cloneBar) {
+      const vacio = isDay && mesEstaVacio();
+      cloneBar.classList.toggle('is-hidden', !vacio);
+      if (vacio) {
+        const pm = curMonth === 0 ? 11 : curMonth - 1;
+        const lblC = $('lblCloneMonth');
+        if (lblC) lblC.textContent = `${MESES_ES[curMonth]} vacío · ¿Copiar plantilla de ${MESES_ES[pm]}?`;
+      }
+    }
     if (isDay) renderDayEditor();
     else renderMonthTable();
     renderAttendance();
@@ -645,16 +797,111 @@ export function init() {
     schedulePosterDraw();
   }));
   document.querySelectorAll('[data-poster-ratio]').forEach((b) => b.addEventListener('click', () => {
+    ratioManual = true;
     posterRatio = b.getAttribute('data-poster-ratio') || 'wide';
     syncPosterControls();
     savePrefs();
     schedulePosterDraw();
   }));
+
+  // Botón actualizar horario: fuerza lectura fresca del servidor y re-suscribe tiempo real
+  const btnRefresh = $('btnRefreshHorario');
+  const offEstadoNube = onEstadoNube((st) => {
+    btnRefresh?.classList.toggle('is-offline', st?.modo === 'off');
+  });
+  let refreshing = false;
+  btnRefresh?.addEventListener('click', async () => {
+    if (refreshing) return;
+    refreshing = true;
+    btnRefresh.classList.add('is-spinning');
+    const t0 = Date.now();
+    const mk = mesClaveDe(curYear, curMonth);
+    const ck = horCacheKey(mk);
+    const res = await refrescarDoc({ col: COL_FIRESTORE.horarios, docId: mk, cacheKey: ck });
+    if (alive && mesClaveDe(curYear, curMonth) === mk) {
+      if (res.ok && res.data) {
+        mesData = {
+          ...crearMesVacio(curYear, curMonth),
+          ...res.data,
+          celdas: res.data.celdas || {},
+          asistenciaDia: res.data.asistenciaDia || {},
+          sabadosExtra: Array.isArray(res.data.sabadosExtra) ? res.data.sabadosExtra : []
+        };
+        renderAll();
+      }
+      if (mk >= currentMonthKey) {
+        if (unsubMes) { unsubMes(); unsubMes = null; }
+        const off = await suscribirDoc({
+          col: COL_FIRESTORE.horarios,
+          docId: mk,
+          cacheKey: ck,
+          onData: (data, origen) => {
+            if (!alive || origen !== 'nube' || mesClaveDe(curYear, curMonth) !== mk) return;
+            const editing = document.activeElement?.tagName === 'TEXTAREA';
+            mesData = {
+              ...crearMesVacio(curYear, curMonth),
+              ...data,
+              celdas: data.celdas || {},
+              asistenciaDia: data.asistenciaDia || {},
+              sabadosExtra: Array.isArray(data.sabadosExtra) ? data.sabadosExtra : []
+            };
+            if (!editing) renderAll();
+            else { schedulePosterDraw(); scheduleAttDraw(); }
+          }
+        });
+        if (alive && mesClaveDe(curYear, curMonth) === mk) unsubMes = off;
+        else off();
+      }
+      Mensaje(res.ok ? 'Horario actualizado en vivo' : 'Sin conexión · copia local', res.ok ? 'success' : 'warning');
+    }
+    const wait = Math.max(0, 420 - (Date.now() - t0));
+    setTimeout(() => { btnRefresh.classList.remove('is-spinning'); refreshing = false; }, wait);
+  });
   inpPosterTitle?.addEventListener('input', () => { savePrefs(); schedulePosterDraw(); });
   inpAttTitle?.addEventListener('input', () => { savePrefs(); scheduleAttDraw(); schedulePosterDraw(); });
 
-  // Vista ampliada con wiGaleria (zoom clic/rueda, paneo táctil y teclado +/-/0/Esc)
-  const bindCanvasZoom = (canvasId, imgId, selector, getAlt) => {
+  // Helpers de acciones reutilizados por botones y visor modal (wiGaleria)
+  const WA_SVG = '<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2 22l5.25-1.38a9.9 9.9 0 0 0 4.79 1.22h.01c5.46 0 9.91-4.45 9.91-9.91C21.96 6.45 17.5 2 12.04 2zm5.78 14.12c-.24.68-1.42 1.3-1.95 1.38-.5.07-1.13.1-1.82-.11a16.5 16.5 0 0 1-1.65-.61c-2.9-1.25-4.8-4.18-4.94-4.38-.15-.19-1.18-1.57-1.18-2.99 0-1.42.75-2.12 1.01-2.41.27-.29.58-.36.77-.36h.56c.18 0 .42-.07.66.5.24.58.82 2 .89 2.14.07.15.12.32.02.51-.1.19-.15.32-.29.48-.15.17-.31.38-.44.51-.15.15-.3.3-.13.59.17.29.75 1.24 1.62 2.01 1.11.99 2.05 1.3 2.34 1.44.29.15.46.12.63-.07.17-.19.73-.85.92-1.14.19-.29.39-.24.65-.15.27.1 1.69.8 1.98.94.29.15.48.22.56.34.07.12.07.7-.17 1.38z"/></svg>';
+
+  const compartirPosterWa = (btn) => {
+    const text = `${Saludar()} les comparto el horario actualizado.`;
+    shareCanvasPng({
+      canvas: $('kwPosterCanvas'),
+      fileName: `horario-kids-${mesClaveDe(curYear, curMonth)}.png`,
+      title: '',
+      text,
+      btn,
+      copiedMsg: `Imagen copiada · "${text}"`
+    });
+  };
+  const compartirAttWa = (btn) => {
+    const snap = getAttSnap();
+    const title = inpAttTitle?.value.trim() || 'ASISTENCIA 3 - 5 AÑOS';
+    const text = [
+      `*${title} · ${snap.label}*`,
+      `Presentes (${snap.pList.length}): ${snap.pList.length ? snap.pList.join(', ') : '—'}`,
+      `Ausentes (${snap.aList.length}): ${snap.aList.length ? snap.aList.join(', ') : '—'}`,
+      `Cumplimiento: ${snap.pct}%`
+    ].join('\n');
+    shareCanvasPng({ canvas: $('kwAttCanvas'), fileName: `asistencia-kids-${snap.slug}.png`, title: `${title} · ${snap.label}`, text, btn });
+  };
+  const irEditarHorario = () => {
+    const panel = $('panelRol');
+    if (rolMode !== 'day') { rolMode = 'day'; renderAll(); }
+    panel?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    setTimeout(() => {
+      const ta = activeTextarea || document.querySelector('#dayServicesWrap textarea');
+      ta?.focus({ preventScroll: true });
+    }, 320);
+  };
+  const irEditarAsistencia = () => {
+    const ta = $('taAusentes');
+    ta?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    setTimeout(() => ta?.focus({ preventScroll: true }), 320);
+  };
+
+  // Vista ampliada con wiGaleria (zoom + barra de acciones WhatsApp / Copiar / Editar)
+  const bindCanvasZoom = (canvasId, imgId, selector, getAlt, getAcciones) => {
     const canvas = $(canvasId);
     if (!canvas) return;
     const abrir = () => {
@@ -662,7 +909,7 @@ export function init() {
       if (!img) return;
       img.src = canvas.toDataURL('image/png');
       img.alt = getAlt();
-      abrirGaleria(img, selector, 'Vista previa');
+      abrirGaleria(img, selector, 'Vista previa', { acciones: getAcciones() });
     };
     canvas.addEventListener('click', abrir);
     canvas.addEventListener('keydown', (e) => {
@@ -672,53 +919,90 @@ export function init() {
       }
     });
   };
-  bindCanvasZoom('kwPosterCanvas', 'kwPosterZoomImg', '.kw-poster-zoom-img', () =>
-    `${inpPosterTitle?.value.trim() || 'SERVICIO KIDS'} · ${MESES_ES[curMonth]} ${curYear}`
+  bindCanvasZoom(
+    'kwPosterCanvas',
+    'kwPosterZoomImg',
+    '.kw-poster-zoom-img',
+    () => `${inpPosterTitle?.value.trim() || 'SERVICIO KIDS'} · ${MESES_ES[curMonth]} ${curYear}`,
+    () => [
+      { iconHtml: WA_SVG, title: 'Compartir por WhatsApp', cls: 'is-wa', onClick: (e) => compartirPosterWa(e.currentTarget) },
+      { iconHtml: '<i class="fa-solid fa-copy" aria-hidden="true"></i>', title: 'Copiar imagen PNG', onClick: () => copyCanvasPng($('kwPosterCanvas'), 'Horario copiado al portapapeles') },
+      { iconHtml: '<i class="fa-solid fa-download" aria-hidden="true"></i>', title: 'Descargar horario PNG', onClick: () => downloadCanvasPng($('kwPosterCanvas'), `servicio-kids-${mesClaveDe(curYear, curMonth)}.png`, 'Poster PNG descargado') },
+      { iconHtml: '<i class="fa-solid fa-pen" aria-hidden="true"></i>', title: 'Editar horario', onClick: () => { cerrarTodos(); irEditarHorario(); } }
+    ]
   );
-  bindCanvasZoom('kwAttCanvas', 'kwAttZoomImg', '.kw-att-zoom-img', () =>
-    `${inpAttTitle?.value.trim() || 'ASISTENCIA 3 - 5 AÑOS'} · ${getAttSnap().label}`
+  bindCanvasZoom(
+    'kwAttCanvas',
+    'kwAttZoomImg',
+    '.kw-att-zoom-img',
+    () => `${inpAttTitle?.value.trim() || 'ASISTENCIA 3 - 5 AÑOS'} · ${getAttSnap().label}`,
+    () => [
+      { iconHtml: WA_SVG, title: 'Compartir por WhatsApp', cls: 'is-wa', onClick: (e) => compartirAttWa(e.currentTarget) },
+      { iconHtml: '<i class="fa-solid fa-copy" aria-hidden="true"></i>', title: 'Copiar imagen de asistencia', onClick: () => copyCanvasPng($('kwAttCanvas'), 'Imagen de asistencia copiada') },
+      { iconHtml: '<i class="fa-solid fa-download" aria-hidden="true"></i>', title: 'Descargar PNG de asistencia', onClick: () => downloadCanvasPng($('kwAttCanvas'), `asistencia-kids-${getAttSnap().slug}.png`, 'Imagen de asistencia descargada') },
+      { iconHtml: '<i class="fa-solid fa-pen" aria-hidden="true"></i>', title: 'Actualizar asistencia', onClick: () => { cerrarTodos(); irEditarAsistencia(); } }
+    ]
   );
 
   // WhatsApp: solo imagen PNG + saludo según la hora (sin links)
-  $('btnSharePosterWa')?.addEventListener('click', (e) => {
-    const text = `${Saludar()} les comparto el horario actualizado.`;
-    shareCanvasPng({
-      canvas: $('kwPosterCanvas'),
-      fileName: `horario-kids-${mesClaveDe(curYear, curMonth)}.png`,
-      title: '',
-      text,
-      btn: e.currentTarget,
-      copiedMsg: `Imagen copiada · "${text}"`
-    });
-  });
+  $('btnSharePosterWa')?.addEventListener('click', (e) => compartirPosterWa(e.currentTarget));
+  $('btnCopyPosterImg')?.addEventListener('click', () => copyCanvasPng($('kwPosterCanvas'), 'Horario copiado al portapapeles'));
   $('btnDownloadPoster')?.addEventListener('click', () =>
     downloadCanvasPng($('kwPosterCanvas'), `servicio-kids-${mesClaveDe(curYear, curMonth)}.png`, 'Poster PNG descargado')
   );
-  // Lápiz: bajar/ir al editor del horario y enfocar el primer campo
-  $('btnEditHorario')?.addEventListener('click', () => {
-    const panel = $('panelRol');
-    if (rolMode !== 'day') { rolMode = 'day'; renderAll(); }
-    panel?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    setTimeout(() => {
-      const ta = activeTextarea || document.querySelector('#dayServicesWrap textarea');
-      ta?.focus({ preventScroll: true });
-    }, 320);
+  $('btnEditHorario')?.addEventListener('click', irEditarHorario);
+
+  // Copiar plantilla del mes anterior (solo visible si el mes actual está vacío)
+  $('btnClonePrevMonth')?.addEventListener('click', async () => {
+    const pm = curMonth === 0 ? 11 : curMonth - 1;
+    const py = curMonth === 0 ? curYear - 1 : curYear;
+    const prevMk = mesClaveDe(py, pm);
+    const prevCk = horCacheKey(prevMk);
+    let prevData = leerCacheLocal(prevCk, null);
+    if (!prevData && prevMk === '2026-12') prevData = SEED_DEC_2026;
+    if (!prevData) {
+      const r = await refrescarDoc({ col: COL_FIRESTORE.horarios, docId: prevMk, cacheKey: prevCk });
+      prevData = r.data;
+    }
+    const prevSundays = getDaysOfWeek(py, pm, 0);
+    const targetSundays = getDaysOfWeek(curYear, curMonth, 0);
+    if (!prevData?.celdas || !Object.keys(prevData.celdas).length) {
+      Mensaje(`No hay registros en ${MESES_ES[pm]} para copiar`, 'info');
+      return;
+    }
+    let copied = 0;
+    targetSundays.forEach((ts, idx) => {
+      const ps = prevSundays[idx];
+      if (!ps || !prevData.celdas[ps.iso]) return;
+      mesData.celdas[ts.iso] = structuredClone(prevData.celdas[ps.iso]);
+      copied++;
+    });
+    if (!copied) {
+      Mensaje(`Sin datos previos en ${MESES_ES[pm]}`, 'info');
+      return;
+    }
+    persistMes();
+    renderAll();
+    Mensaje(`Plantilla copiada de ${MESES_ES[pm]} · Ajusta lo necesario`, 'success');
   });
 
-  // Asistencia textareas + acciones
-  const saveAtt = () => {
+  // Asistencia textareas + acciones (Presentes auto-sincronizado mientras no se edite a mano)
+  const saveAtt = (fromPresentes = false) => {
     if (statsScope === 'all') return;
     if (!mesData.asistenciaDia) mesData.asistenciaDia = {};
+    const prev = mesData.asistenciaDia[statsScope];
+    const manualP = fromPresentes ? true : Boolean(prev?.presentesManual);
     mesData.asistenciaDia[statsScope] = {
-      presentesTexto: $('taPresentes')?.value ?? '',
-      ausentesTexto: $('taAusentes')?.value ?? ''
+      presentesTexto: manualP ? ($('taPresentes')?.value ?? '') : getDayScheduledNames(statsScope).join('\n'),
+      ausentesTexto: $('taAusentes')?.value ?? '',
+      presentesManual: manualP
     };
     persistMes();
     renderAttendance();
     if (rolMode === 'month') renderMonthTable();
   };
-  $('taPresentes')?.addEventListener('input', saveAtt);
-  $('taAusentes')?.addEventListener('input', saveAtt);
+  $('taPresentes')?.addEventListener('input', () => saveAtt(true));
+  $('taAusentes')?.addEventListener('input', () => saveAtt(false));
   $('selStatsScope')?.addEventListener('change', (e) => {
     statsScope = e.target.value;
     statsManualAll = statsScope === 'all';
@@ -728,7 +1012,7 @@ export function init() {
     if (statsScope === 'all') return;
     if (!mesData.asistenciaDia) mesData.asistenciaDia = {};
     const names = getDayScheduledNames(statsScope).join('\n');
-    mesData.asistenciaDia[statsScope] = { presentesTexto: names, ausentesTexto: '' };
+    mesData.asistenciaDia[statsScope] = { presentesTexto: names, ausentesTexto: '', presentesManual: false };
     const taP = $('taPresentes');
     const taA = $('taAusentes');
     if (taP) taP.value = names;
@@ -738,17 +1022,7 @@ export function init() {
     if (rolMode === 'month') renderMonthTable();
     Mensaje('Presentes sincronizados con el rol', 'success');
   });
-  $('btnShareAttImg')?.addEventListener('click', (e) => {
-    const snap = getAttSnap();
-    const title = inpAttTitle?.value.trim() || 'ASISTENCIA 3 - 5 AÑOS';
-    const text = [
-      `*${title} · ${snap.label}*`,
-      `Presentes (${snap.pList.length}): ${snap.pList.length ? snap.pList.join(', ') : '—'}`,
-      `Ausentes (${snap.aList.length}): ${snap.aList.length ? snap.aList.join(', ') : '—'}`,
-      `Cumplimiento: ${snap.pct}%`
-    ].join('\n');
-    shareCanvasPng({ canvas: $('kwAttCanvas'), fileName: `asistencia-kids-${snap.slug}.png`, title: `${title} · ${snap.label}`, text, btn: e.currentTarget });
-  });
+  $('btnShareAttImg')?.addEventListener('click', (e) => compartirAttWa(e.currentTarget));
   $('btnCopyAttImg')?.addEventListener('click', () => copyCanvasPng($('kwAttCanvas'), 'Imagen de asistencia copiada'));
   $('btnDownloadAttImg')?.addEventListener('click', () => {
     const snap = getAttSnap();
@@ -773,8 +1047,15 @@ export function init() {
     const nowIso = fechaIsoHoy(now);
     if (nowIso !== lastDayIso) {
       lastDayIso = nowIso;
-      selectedIso = pickSmartIso(getActiveCols());
-      if (document.activeElement?.tagName !== 'TEXTAREA') renderAll();
+      const nextM = pickInitialMonth(now);
+      if (document.activeElement?.tagName !== 'TEXTAREA') {
+        if (mesClaveDe(nextM.y, nextM.m) !== mesClaveDe(curYear, curMonth) && mesClaveDe(curYear, curMonth) <= mesClaveDe(now.getFullYear(), now.getMonth())) {
+          cargarMes(nextM.y, nextM.m);
+        } else {
+          selectedIso = pickSmartIso(getActiveCols());
+          renderAll();
+        }
+      }
     }
     const st = new Date(keeperStart);
     const elS = $('kpStart');
@@ -827,9 +1108,25 @@ export function init() {
     if (qt) qt.textContent = KEEPER_QUOTES[keeperQuoteIdx];
   });
 
-  // ── Init + revalidación de ajustes + prefetch silencioso fin de mes ───────
-  initPosterLogo(() => { schedulePosterDraw(); scheduleAttDraw(); });
-  initPosterQr(`${location.origin}/`, schedulePosterDraw);
+  // ── Init + revalidación de ajustes + auto-repintado al volver (Android GPU/bfcache) ─
+  let alive = true;
+  const redrawCanvases = () => {
+    if (!alive || !mesData) return;
+    schedulePosterDraw();
+    scheduleAttDraw();
+  };
+  const onVisibility = () => { if (document.visibilityState === 'visible') redrawCanvases(); };
+  const posterCanvas = $('kwPosterCanvas');
+  const attCanvas = $('kwAttCanvas');
+  document.addEventListener('visibilitychange', onVisibility);
+  window.addEventListener('pageshow', redrawCanvases);
+  window.addEventListener('focus', redrawCanvases);
+  posterCanvas?.addEventListener('contextrestored', redrawCanvases);
+  attCanvas?.addEventListener('contextrestored', redrawCanvases);
+  document.fonts?.ready?.then(redrawCanvases);
+
+  initPosterLogo(redrawCanvases);
+  initPosterQr(`${location.origin}/`, () => { if (alive && mesData) schedulePosterDraw(); });
   cargarMes(curYear, curMonth);
   tickKeeper();
   keeperTimer = window.setInterval(tickKeeper, 1000);
@@ -844,8 +1141,8 @@ export function init() {
     renderAll();
   });
 
-  // Si es día >= 25, precarga silenciosamente el mes siguiente en idle
-  if (today.getDate() >= 25) {
+  // Si es día >= 25 y estamos en el mes calendario actual, precarga silenciosamente el mes siguiente
+  if (today.getDate() >= 25 && mesClaveDe(curYear, curMonth) === currentMonthKey) {
     const nm = curMonth === 11 ? 0 : curMonth + 1;
     const ny = curMonth === 11 ? curYear + 1 : curYear;
     const nextMk = mesClaveDe(ny, nm);
@@ -854,8 +1151,17 @@ export function init() {
 
   // Cleanup automático al salir de / (invocado por principal.js en astro:before-swap)
   return () => {
+    alive = false;
     cerrarTodos();
+    document.removeEventListener('visibilitychange', onVisibility);
+    window.removeEventListener('pageshow', redrawCanvases);
+    window.removeEventListener('focus', redrawCanvases);
+    posterCanvas?.removeEventListener('contextrestored', redrawCanvases);
+    attCanvas?.removeEventListener('contextrestored', redrawCanvases);
+    if (posterRaf) { cancelAnimationFrame(posterRaf); posterRaf = 0; }
+    if (attRaf) { cancelAnimationFrame(attRaf); attRaf = 0; }
     if (unsubMes) { unsubMes(); unsubMes = null; }
+    offEstadoNube?.();
     if (keeperTimer) { clearInterval(keeperTimer); keeperTimer = null; }
   };
 }

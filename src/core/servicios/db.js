@@ -12,10 +12,19 @@ import { getFirestoreKit } from './firebase.js';
 
 const _ramCache = new Map();
 const _debounceTimers = new Map();
+const _pendingWrites = new Map();
 const _listenersEstado = new Set();
 const _tareasSmart = [];
 let _smartRegistrado = false;
 let _estadoActual = { modo: 'local', texto: 'Local' };
+
+const marcarPendiente = (key, meta) => {
+  const list = getls(STORAGE_KEYS.syncPendientes);
+  const map = list && typeof list === 'object' ? { ...list } : {};
+  if (meta) map[key] = meta;
+  else delete map[key];
+  savels(STORAGE_KEYS.syncPendientes, map, HORAS_PERSIST);
+};
 
 /** Programa tareas de lectura Firestore vía wiSmart (1er gesto si ya hay caché -> 0 KB en 1er paint). */
 export function programarEnSmart(fn, { inmediato = false } = {}) {
@@ -192,15 +201,17 @@ export async function guardarDoc({ col, docId, data, cacheKey }) {
       { ...limpio, actualizado: fs.serverTimestamp() },
       { merge: true }
     );
+    marcarPendiente(`${col}:${docId}`, null);
     setEstadoNube('ok', 'Guardado');
     return { ok: true };
   } catch (err) {
+    if (cacheKey) marcarPendiente(`${col}:${docId}`, { col, docId, cacheKey });
     setEstadoNube(typeof navigator !== 'undefined' && !navigator.onLine ? 'off' : 'local');
     return { ok: false, error: err };
   }
 }
 
-// ── Escritura con debounce (700 ms) para ahorrar writes al teclear ───────────
+// ── Escritura con debounce (700 ms) + flush automático al bloquear / online ──
 export function guardarDocDebounced({ key, col, docId, data, cacheKey, delayMs = 700 }) {
   const localSnap = { ...data, actualizado: Date.now() };
   if (cacheKey) guardarCacheLocal(cacheKey, localSnap);
@@ -209,11 +220,70 @@ export function guardarDocDebounced({ key, col, docId, data, cacheKey, delayMs =
   const prev = _debounceTimers.get(key);
   if (prev) clearTimeout(prev);
 
+  _pendingWrites.set(key, { col, docId, data, cacheKey });
   const timer = window.setTimeout(async () => {
     _debounceTimers.delete(key);
+    _pendingWrites.delete(key);
     await guardarDoc({ col, docId, data, cacheKey });
   }, delayMs);
   _debounceTimers.set(key, timer);
+}
+
+/** Sube al instante cambios pendientes (debounce en memoria o cola offline en localStorage). */
+export async function flushPendientes() {
+  const tasks = [];
+  const flushedKeys = new Set();
+  for (const [key, timer] of _debounceTimers.entries()) {
+    clearTimeout(timer);
+    _debounceTimers.delete(key);
+    const item = _pendingWrites.get(key);
+    _pendingWrites.delete(key);
+    if (item) {
+      flushedKeys.add(`${item.col}:${item.docId}`);
+      tasks.push(guardarDoc(item));
+    }
+  }
+  const cola = getls(STORAGE_KEYS.syncPendientes);
+  if (cola && typeof cola === 'object' && navigator.onLine !== false) {
+    for (const [pKey, meta] of Object.entries(cola)) {
+      if (!meta?.col || !meta?.docId || !meta?.cacheKey || flushedKeys.has(pKey)) continue;
+      const latest = leerCacheLocal(meta.cacheKey, null);
+      if (latest) tasks.push(guardarDoc({ col: meta.col, docId: meta.docId, data: latest, cacheKey: meta.cacheKey }));
+      else marcarPendiente(pKey, null);
+    }
+  }
+  if (tasks.length) await Promise.allSettled(tasks);
+}
+
+if (typeof window !== 'undefined' && !window.__kwSyncBound) {
+  window.__kwSyncBound = true;
+  window.addEventListener('online', () => { flushPendientes(); });
+  window.addEventListener('pagehide', () => { flushPendientes(); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') flushPendientes();
+  });
+}
+
+// ── Lectura forzada desde servidor (para botón Actualizar si falla tiempo real) ─
+export async function refrescarDoc({ col, docId, cacheKey }) {
+  try {
+    const { db, fs } = await getFirestoreKit();
+    const ref = fs.doc(db, col, docId);
+    const snap = typeof fs.getDocFromServer === 'function'
+      ? await fs.getDocFromServer(ref)
+      : await fs.getDoc(ref);
+    if (!snap.exists()) {
+      setEstadoNube('ok', 'Nube');
+      return { ok: true, data: null };
+    }
+    const remoto = serializarDoc({ id: snap.id, ...snap.data() });
+    if (cacheKey) guardarCacheLocal(cacheKey, remoto);
+    setEstadoNube('ok', 'En vivo');
+    return { ok: true, data: remoto };
+  } catch (err) {
+    setEstadoNube(typeof navigator !== 'undefined' && !navigator.onLine ? 'off' : 'local');
+    return { ok: false, data: null, error: err };
+  }
 }
 
 // ── Suscripción 1 doc (retorna unsubscribe para astro:before-swap) ───────────

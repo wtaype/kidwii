@@ -2,7 +2,7 @@
 // src/pages/[...ruta].astro
 // Enrutador único de Kidswii (100% español) — CSS aislado (?inline) + JS lazy por módulo
 import Principal from '@layouts/Principal.astro';
-import { configurar, RUTAS, TITULOS_PAGINA } from '@semillas';
+import { configurar, RUTAS, TITULOS_PAGINA, DESCRIPCIONES_PAGINA } from '@semillas';
 
 import HorariosPage from '@feature/horarios/HorariosPage.astro';
 import RecursosPage from '@feature/recursos/RecursosPage.astro';
@@ -37,10 +37,11 @@ export function getStaticPaths() {
 const { modulo } = Astro.props;
 const entry = MODULOS.find((m) => m.id === modulo) || MODULOS[0];
 const label = TITULOS_PAGINA[modulo as keyof typeof TITULOS_PAGINA] || modulo;
+const desc = DESCRIPCIONES_PAGINA[modulo as keyof typeof DESCRIPCIONES_PAGINA] || configurar.slogan;
 const Page = entry.page;
 ---
 
-<Principal titulo={`${configurar.app} · ${label}`} descripcion={`${configurar.slogan} — ${label}`} modulo={modulo} moduloCss={entry.css}>
+<Principal titulo={`${configurar.app} · ${label}`} descripcion={desc} modulo={modulo} moduloCss={entry.css}>
   <div id="kwModuloRoot" data-modulo={modulo} style="display:contents">
     <Page />
   </div>

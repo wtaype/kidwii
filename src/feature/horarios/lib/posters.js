@@ -69,8 +69,8 @@ export function renderPosterCanvas({ canvas, year, month, cols, services, getCel
   const isTall = ratio === 'tall';
   const W = isTall ? 1080 : 1920;
   const H = isTall ? 1350 : 1080;
-  canvas.width = W;
-  canvas.height = H;
+  if (canvas.width !== W) canvas.width = W;
+  if (canvas.height !== H) canvas.height = H;
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
 
@@ -152,20 +152,17 @@ export function renderPosterCanvas({ canvas, year, month, cols, services, getCel
     ctx.fillText('Servicio / Servidores', tx + srvW / 2, ty + headH / 2);
   }
 
+  const mesShort = MESES_ES[month].slice(0, 3).toUpperCase();
+  const subSize = isTall ? (cols.length >= 5 ? 12 : 14) : 16;
   cols.forEach((c, idx) => {
     const cx = tx + srvW + idx * dayW;
     ctx.fillStyle = c.isSat ? t.satHeaderBg : t.headerBg;
     ctx.fillRect(cx, ty, dayW, headH);
     ctx.fillStyle = t.headerTx;
-    if (c.isSat) {
-      ctx.font = `800 ${isTall ? 30 : 36}px Poppins, sans-serif`;
-      ctx.fillText(String(c.day), cx + dayW / 2, ty + headH / 2 - 12);
-      ctx.font = `700 ${isTall ? 14 : 16}px Poppins, sans-serif`;
-      ctx.fillText('SÁBADO', cx + dayW / 2, ty + headH / 2 + 20);
-    } else {
-      ctx.font = `800 ${isTall ? 36 : 44}px Poppins, sans-serif`;
-      ctx.fillText(String(c.day), cx + dayW / 2, ty + headH / 2);
-    }
+    ctx.font = `800 ${isTall ? 32 : 38}px Poppins, sans-serif`;
+    ctx.fillText(String(c.day), cx + dayW / 2, ty + headH / 2 - (isTall ? 12 : 13));
+    ctx.font = `700 ${subSize}px Poppins, sans-serif`;
+    ctx.fillText(`${c.isSat ? 'SÁBADO' : 'DOMINGO'} · ${mesShort}`, cx + dayW / 2, ty + headH / 2 + (isTall ? 18 : 21), dayW - 14);
   });
 
   services.forEach((srv, rIdx) => {
@@ -190,18 +187,6 @@ export function renderPosterCanvas({ canvas, year, month, cols, services, getCel
       if (cell.especial) {
         ctx.fillStyle = t.specBg;
         ctx.fillRect(cx, ry, dayW, rowH);
-        const bw = isTall ? 72 : 84;
-        const bh = isTall ? 20 : 23;
-        ctx.save();
-        rrect(ctx, cx + dayW - bw - 10, ry + 10, bw, bh, bh / 2);
-        ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
-        ctx.fill();
-        ctx.restore();
-        ctx.fillStyle = '#ffffff';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.font = `700 ${isTall ? 10 : 12}px Poppins, sans-serif`;
-        ctx.fillText('ESPECIAL', cx + dayW - bw / 2 - 10, ry + 10 + bh / 2 + 0.5);
       } else if (c.isSat) {
         ctx.fillStyle = t.satCellBg;
         ctx.fillRect(cx, ry, dayW, rowH);
@@ -219,11 +204,16 @@ export function renderPosterCanvas({ canvas, year, month, cols, services, getCel
 
       const maxLines = people.length;
       const baseFont = isTall ? 22 : 27;
-      const colScale = cols.length > 5 ? 0.78 : cols.length > 4 ? 0.88 : 1;
+      const isNarrow5 = isTall && cols.length >= 5;
+      const colScale = cols.length > 5 ? 0.78 : cols.length > 4 ? (isTall ? 0.94 : 0.88) : 1;
       const padV = maxLines >= 5 ? 14 : 18;
       const availH = rowH - padV * 2;
       const lineH = Math.min((isTall ? 31 : 35) * colScale, availH / maxLines);
       const fSize = Math.max(13, Math.round(Math.min(baseFont * colScale, lineH * 0.80)));
+      const dotX = isNarrow5 ? 11 : 18;
+      const leaderX = isNarrow5 ? 19 : 28;
+      const memberX = isNarrow5 ? 10 : 16;
+      const padR = isNarrow5 ? 8 : 10;
 
       ctx.textAlign = 'left';
       ctx.textBaseline = 'top';
@@ -234,15 +224,15 @@ export function renderPosterCanvas({ canvas, year, month, cols, services, getCel
         if (p.isLeader) {
           ctx.fillStyle = t.accent;
           ctx.beginPath();
-          ctx.arc(cx + 18, py + fSize * 0.56, isTall ? 4 : 4.5, 0, Math.PI * 2);
+          ctx.arc(cx + dotX, py + fSize * 0.56, isTall ? 3.5 : 4.5, 0, Math.PI * 2);
           ctx.fill();
           ctx.fillStyle = t.tx;
           ctx.font = `700 ${fSize}px Poppins, sans-serif`;
-          ctx.fillText(label, cx + 28, py, dayW - 38);
+          ctx.fillText(label, cx + leaderX, py, dayW - leaderX - padR);
         } else {
           ctx.fillStyle = t.tx;
           ctx.font = `400 ${fSize}px Poppins, sans-serif`;
-          ctx.fillText(label, cx + 16, py, dayW - 26);
+          ctx.fillText(label, cx + memberX, py, dayW - memberX - padR);
         }
       });
     });
@@ -312,8 +302,8 @@ export function renderAttendanceCanvas({ canvas, snap, title, year, month }) {
   if (!canvas) return;
   const W = 1200;
   const H = 800;
-  canvas.width = W;
-  canvas.height = H;
+  if (canvas.width !== W) canvas.width = W;
+  if (canvas.height !== H) canvas.height = H;
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
 

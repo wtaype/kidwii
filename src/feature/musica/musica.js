@@ -98,26 +98,34 @@ export function init() {
     renderTracks(st);
   };
 
+  let isSeeking = false;
   const onTime = (cur, dur) => {
     const cEl = $('musTimeCur'); if (cEl) cEl.textContent = fmtT(cur);
     const dEl = $('musTimeDur'); if (dEl) dEl.textContent = fmtT(dur);
     const sk = $('musSeek');
-    if (sk) sk.value = dur > 0 && isFinite(dur) ? String((cur / dur) * 100) : '0';
+    if (sk && !isSeeking) sk.value = dur > 0 && isFinite(dur) ? String((cur / dur) * 100) : '0';
   };
 
   const view = attachView(tracks, { onSync, onTime });
   syncVolUI(view.getVolume());
 
-  $('btnMusPlay')?.addEventListener('click', togglePlay);
-  $('btnMusPrev')?.addEventListener('click', prev);
-  $('btnMusNext')?.addEventListener('click', next);
-  $('btnMusShuffle')?.addEventListener('click', toggleShuffle);
-  $('btnMusRepeat')?.addEventListener('click', toggleRepeat);
+  $('btnMusPlay')?.addEventListener('click', () => togglePlay());
+  $('btnMusPrev')?.addEventListener('click', () => prev());
+  $('btnMusNext')?.addEventListener('click', () => next());
+  $('btnMusShuffle')?.addEventListener('click', () => toggleShuffle());
+  $('btnMusRepeat')?.addEventListener('click', () => toggleRepeat());
   $('btnMusLikeHero')?.addEventListener('click', () => {
     const st = view.getState();
     toggleLike(st.tracks[st.curIdx]?.id);
   });
-  $('musSeek')?.addEventListener('input', (e) => seekPercent(e.target.value));
+  const musSeek = $('musSeek');
+  if (musSeek) {
+    musSeek.addEventListener('pointerdown', () => { isSeeking = true; });
+    musSeek.addEventListener('pointerup', () => { isSeeking = false; });
+    musSeek.addEventListener('pointercancel', () => { isSeeking = false; });
+    musSeek.addEventListener('change', () => { isSeeking = false; });
+    musSeek.addEventListener('input', (e) => seekPercent(e.target.value));
+  }
   $('musVol')?.addEventListener('input', (e) => syncVolUI(setVolume(e.target.value)));
   $('btnMusMute')?.addEventListener('click', () => syncVolUI(toggleMute()));
 

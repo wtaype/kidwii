@@ -1,6 +1,6 @@
 // public/sw.js — Service Worker offline minimalista para KidsWii
 // Cache-First en estáticos (sin interceptar MP3/MP4 ni peticiones Range para que seek funcione perfecto)
-const CACHE = 'kidwii-v1';
+const CACHE = 'kidwii-v1.1.10';
 const PRECACHE = ['/', '/manifest.webmanifest', '/favicon.ico', '/repowii/logo.jpg'];
 const STATIC_PREFIXES = ['/_astro/', '/google/', '/fontawesome/'];
 const MEDIA_EXT = /\.(mp3|m4a|wav|ogg|mp4|webm)$/i;

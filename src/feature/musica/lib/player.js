@@ -15,7 +15,9 @@ const state = {
   isPlaying: false,
   lastVol: 0.65,
   likes: [],
-  bound: false,
+  boundAudio: null,
+  boundMini: null,
+  msBound: false,
   lastMetaId: '',
   clearUnlocker: null,
   unsubLikes: null,
@@ -68,7 +70,7 @@ function bindMediaSessionHandlers() {
   if (!hasMS()) return;
   const actions = {
     play: () => togglePlay(true),
-    pause: () => stop(),
+    pause: () => { getAudio()?.pause(); },
     stop: () => stop(),
     previoustrack: () => prev(),
     nexttrack: () => next(),
@@ -157,11 +159,9 @@ function syncUrlParam(num) {
 }
 
 function bindPersistentOnce() {
-  if (state.bound) return;
-  state.bound = true;
-
   const audio = getAudio();
-  if (audio) {
+  if (audio && state.boundAudio !== audio) {
+    state.boundAudio = audio;
     audio.volume = state.lastVol;
     audio.addEventListener('timeupdate', () => state.onTime?.(audio.currentTime, audio.duration));
     audio.addEventListener('loadedmetadata', () => {
@@ -174,16 +174,25 @@ function bindPersistentOnce() {
       notifySync();
     });
     audio.addEventListener('pause', () => { state.isPlaying = false; notifySync(); });
+    audio.addEventListener('error', () => { state.isPlaying = false; notifySync(); });
     audio.addEventListener('ended', () => {
       if (state.repAll) next();
       else { state.isPlaying = false; notifySync(); }
     });
   }
 
-  $('btnMiniPlay')?.addEventListener('click', () => togglePlay());
-  $('btnMiniNext')?.addEventListener('click', next);
-  $('btnMiniStop')?.addEventListener('click', stop);
-  bindMediaSessionHandlers();
+  const mini = $('kwMiniPlayer');
+  if (mini && state.boundMini !== mini) {
+    state.boundMini = mini;
+    $('btnMiniPlay')?.addEventListener('click', () => togglePlay());
+    $('btnMiniNext')?.addEventListener('click', () => next());
+    $('btnMiniStop')?.addEventListener('click', () => stop());
+  }
+
+  if (!state.msBound) {
+    state.msBound = true;
+    bindMediaSessionHandlers();
+  }
 
   // Hook consumido por principal.js en cada cambio de ruta SPA
   window.__kwPlayer = { syncVisibility: syncMiniPlayer };
@@ -217,7 +226,7 @@ export function togglePlay(forcePlay = false) {
     loadTrack(state.curIdx, true);
     return;
   }
-  if (forcePlay || audio.paused) audio.play().catch(() => {});
+  if (forcePlay === true || audio.paused) audio.play().catch(() => {});
   else audio.pause();
 }
 
@@ -310,6 +319,7 @@ export function attachView(tracks, { onSync, onTime }) {
       if (!samePlaying) {
         loadTrack(idx, true, true);
       } else {
+        onTime?.(audio.currentTime || 0, audio.duration || 0);
         notifySync();
       }
     } else {

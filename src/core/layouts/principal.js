@@ -3,7 +3,6 @@
 import { esRutaActiva, STORAGE_KEYS, HORAS_PERSIST, TEMA_COLORES } from '@semillas';
 import { getls, savels } from '@widev/storage.js';
 import { obtenerTema, alternarTema, escucharTemaSistema, syncTemaDOM } from '@widev/tema.js';
-import { iniciarGestosSwipe } from '@widev/gestos.js';
 
 const KEY_SB = STORAGE_KEYS.sidebar;
 
@@ -151,6 +150,9 @@ if (typeof window !== 'undefined' && !window.__kwShellBound) {
   // Preservar tema y estado colapsado EN el nuevo <html> antes del swap (cero salto/parpadeo)
   // y desconectar suscripciones del módulo saliente (ahorra lecturas Firestore)
   document.addEventListener('astro:before-swap', (e) => {
+    document.documentElement.classList.remove('kw-modal-open');
+    document.body.classList.remove('kw-modal-open', 'modal-open');
+    document.body.style.overflow = '';
     const newRoot = e?.newDocument?.documentElement;
     const curRoot = document.documentElement;
     if (newRoot && curRoot) {
@@ -172,10 +174,6 @@ function initShell() {
   syncSidebarUI();
   syncRutaActiva();
   syncScrollTopUI();
-  iniciarGestosSwipe({
-    selectorNav: '.kw-mob-nav a[href], .kw-side-nav a[href]',
-    excluir: 'input, textarea, select, button, a, iframe, canvas, progress, .kw-scroll-pills, .kw-day-pills, .no-swipe, [data-no-swipe]'
-  });
   // Hook liviano (0 KB de JS de música si el usuario aún no abrió /musica)
   window.__kwPlayer?.syncVisibility?.();
 }
