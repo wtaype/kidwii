@@ -6,8 +6,9 @@
 //     07-mi-tema-color.webp  y  07-mi-tema-pintar.webp
 //   Se detectan y emparejan solos. Si quieres cambiar el título o edad, añádelo abajo en LAMINAS_META.
 //
-// ¿Cómo agregar videos, PDFs o enlaces fijos?
+// ¿Cómo agregar PDFs o enlaces fijos?
 //   Copia y descomenta un objeto en RECURSOS_EXTRA (aparece al instante en "Nuestra colección").
+//   Nota: los videos ahora viven en su propio módulo /videos (public/repowii/videos/).
 
 export const LAMINAS_META = {
   'jesus-me-ama':         { titulo: 'Jesús me ama',         edad: 'Todas' },
@@ -19,8 +20,6 @@ export const LAMINAS_META = {
 };
 
 export const RECURSOS_EXTRA = [
-  // Ejemplo Video (YouTube o .mp4):
-  // { codigo: 'vid_noe', titulo: 'Historia de Noé', categoria: 'videos', edad: '3–5', url: 'https://youtu.be/XXXX' },
   // Ejemplo PDF / Guía:
   // { codigo: 'pdf_salmo23', titulo: 'Guía Salmo 23', categoria: 'pdfs', edad: '6–8', url: 'https://drive.google.com/...' },
   // Ejemplo Enlace / Dinámica:
@@ -29,7 +28,6 @@ export const RECURSOS_EXTRA = [
 
 export const CATEGORIAS_RESUMEN = [
   { id: 'pintar',      titulo: 'Láminas', sub: 'Color y para pintar', icono: 'fa-palette',  cls: 'is-coral' },
-  { id: 'videos',      titulo: 'Videos',  sub: 'YouTube y MP4',       icono: 'fa-film',     cls: 'is-violet' },
   { id: 'pdfs',        titulo: 'PDFs',    sub: 'Guías e imprimibles', icono: 'fa-file-pdf', cls: 'is-sky' },
   { id: 'referencias', titulo: 'Enlaces', sub: 'Drive e ideas web',   icono: 'fa-link',     cls: 'is-sun' }
 ];

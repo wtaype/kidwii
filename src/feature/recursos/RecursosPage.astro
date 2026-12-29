@@ -1,6 +1,6 @@
 ---
 // src/feature/recursos/RecursosPage.astro
-// Showcase con carrusel overlay (A color / Para pintar) + Lista escalable (láminas, PDFs, videos y enlaces)
+// Showcase con carrusel overlay (A color / Para pintar) + Lista escalable (láminas, PDFs y enlaces)
 import { leerRecursosLocales } from '@semillas/media.server.js';
 import { LAMINAS_META, RECURSOS_EXTRA, CATEGORIAS_RESUMEN } from '@semillas/recursos.js';
 
@@ -49,7 +49,7 @@ for (const r of rawLocal) {
 const extraItems = RECURSOS_EXTRA.map((x) => ({
   ...x,
   edad: x.edad || 'Todas',
-  tipo: x.categoria === 'pdfs' ? 'pdf' : x.categoria === 'videos' ? 'video' : x.categoria === 'pintar' ? 'imagen' : 'enlace',
+  tipo: x.categoria === 'pdfs' ? 'pdf' : x.categoria === 'pintar' ? 'imagen' : 'enlace',
   slides: x.categoria === 'pintar' && x.url ? [{ url: x.url, label: 'Imagen', modo: 'color' }] : []
 }));
 
@@ -59,7 +59,7 @@ const firstSlide = first?.slides?.[0] || null;
 ---
 
 <section class="kw-rec-view" aria-label="Recursos para maestros">
-  <!-- Formulario desplegable (+ Agregar video, PDF, imagen o enlace en la nube) -->
+  <!-- Formulario desplegable (+ Agregar lámina, PDF o enlace en la nube) -->
   <form class="kw-panel kw-inline-form is-hidden" id="resForm">
     <header class="kw-panel-head">
       <div class="kw-ph-left">
@@ -74,14 +74,13 @@ const firstSlide = first?.slides?.[0] || null;
       <div class="kw-form-grid">
         <div class="kw-field">
           <label for="resTitle">Título</label>
-          <input type="text" id="resTitle" placeholder="Ej. Video historia de Noé o PDF Salmo 23" required maxlength="100" />
+          <input type="text" id="resTitle" placeholder="Ej. Lámina de Noé o PDF Salmo 23" required maxlength="100" />
         </div>
         <div class="kw-field">
           <label for="resCat">Tipo de recurso</label>
           <select id="resCat">
             <option value="pintar">Para pintar (imagen)</option>
             <option value="pdfs">PDF y guía</option>
-            <option value="videos">Video</option>
             <option value="referencias">Referencia / enlace</option>
           </select>
         </div>
@@ -169,7 +168,7 @@ const firstSlide = first?.slides?.[0] || null;
       <div class="kw-gal-pool" id="kwShowGalPool" aria-hidden="true"></div>
     </article>
 
-    <!-- DERECHA: Lista organizada estilo img 2 (escalable a videos, PDFs, enlaces...) -->
+    <!-- DERECHA: Lista organizada (láminas, PDFs, enlaces) -->
     <aside class="kw-panel kw-list-card" aria-label="Lista de recursos">
       <header class="kw-panel-head">
         <div class="kw-ph-left">
@@ -182,13 +181,12 @@ const firstSlide = first?.slides?.[0] || null;
       <div class="kw-list-tools">
         <div class="kw-search-box">
           <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
-          <input type="search" id="inpResSearch" placeholder="Buscar lámina, video, PDF..." aria-label="Buscar recurso" />
+          <input type="search" id="inpResSearch" placeholder="Buscar lámina, PDF, enlace..." aria-label="Buscar recurso" />
         </div>
         <div class="kw-list-filter-row">
           <div class="kw-list-pills kw-scroll-pills" id="resFilterPills">
             <button type="button" class="kw-pill is-active" data-res-cat="all">Todo</button>
             <button type="button" class="kw-pill" data-res-cat="pintar">Láminas</button>
-            <button type="button" class="kw-pill" data-res-cat="videos">Videos</button>
             <button type="button" class="kw-pill" data-res-cat="pdfs">PDFs</button>
             <button type="button" class="kw-pill" data-res-cat="referencias">Enlaces</button>
             <button type="button" class="kw-pill" data-res-cat="favs"><i class="fa-solid fa-heart" aria-hidden="true"></i></button>

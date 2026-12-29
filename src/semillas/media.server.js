@@ -8,11 +8,12 @@ import path from 'node:path';
 const REPOWII_DIR = path.resolve(process.cwd(), 'public/repowii');
 const LISTA_DIR = path.join(REPOWII_DIR, 'lista');
 const RECURSOS_DIR = path.join(REPOWII_DIR, 'recursos');
+const VIDEOS_DIR = path.join(REPOWII_DIR, 'videos');
 
 const AUDIO_EXT = new Set(['.mp3', '.m4a', '.wav', '.ogg']);
 const IMG_EXT = new Set(['.jpg', '.jpeg', '.png', '.webp', '.svg']);
 const VID_EXT = new Set(['.mp4', '.webm']);
-const RES_EXT = new Set(['.pdf', ...IMG_EXT, ...VID_EXT]);
+const RES_EXT = new Set(['.pdf', ...IMG_EXT]);
 const CAT_ORDER = { alabanza: 0, acustico: 1, lofi: 2 };
 
 const TRACK_META = {
@@ -84,7 +85,6 @@ export function leerRecursosLocales() {
       const ext = path.extname(file).toLowerCase();
       const base = path.basename(file, ext);
       const isPdf = ext === '.pdf';
-      const isVid = VID_EXT.has(ext);
       const isColor = /-color$/i.test(base);
       const isPintar = /-pintar$/i.test(base);
       const cleanBase = base.replace(/^\d+[-_]+/, '').replace(/-(color|pintar)$/i, '');
@@ -98,17 +98,15 @@ export function leerRecursosLocales() {
         parId: cleanBase,
         modo: isColor ? 'color' : isPintar ? 'pintar' : '',
         titulo,
-        categoria: isPdf ? 'pdfs' : isVid ? 'videos' : 'pintar',
+        categoria: isPdf ? 'pdfs' : 'pintar',
         edad: 'Todas',
-        tipo: isPdf ? 'pdf' : isVid ? 'video' : 'imagen',
+        tipo: isPdf ? 'pdf' : 'imagen',
         url: `/repowii/recursos/${encodeURIComponent(file)}`,
         descripcion: isPdf
           ? 'PDF local en public/repowii/recursos/'
-          : isVid
-            ? 'Video local listo para proyectar en clase.'
-            : isPintar
-              ? 'Lámina en blanco y negro lista para imprimir y colorear.'
-              : 'Lámina a color ideal para proyectar o usar de muestra en clase.',
+          : isPintar
+            ? 'Lámina en blanco y negro lista para imprimir y colorear.'
+            : 'Lámina a color ideal para proyectar o usar de muestra en clase.',
         local: true
       };
     });
@@ -145,9 +143,47 @@ export function leerOvejas() {
   return items.sort((a, b) => (order[a.mode] ?? 9) - (order[b.mode] ?? 9));
 }
 
+const encodeMediaFile = (file) =>
+  encodeURI(file).replace(/#/g, '%23').replace(/\?/g, '%3F');
+
+export function leerVideosLocales() {
+  return safeReadDir(VIDEOS_DIR)
+    .filter((f) => VID_EXT.has(path.extname(f).toLowerCase()))
+    .sort((a, b) => a.localeCompare(b, 'es'))
+    .map((file, idx) => {
+      const ext = path.extname(file);
+      const base = path.basename(file, ext);
+      const stat = fs.statSync(path.join(VIDEOS_DIR, file));
+      const posterWebp = path.join(VIDEOS_DIR, `${base}.webp`);
+      const posterJpg = path.join(VIDEOS_DIR, `${base}.jpg`);
+      const poster = fs.existsSync(posterWebp)
+        ? `/repowii/videos/${encodeMediaFile(`${base}.webp`)}`
+        : fs.existsSync(posterJpg)
+          ? `/repowii/videos/${encodeMediaFile(`${base}.jpg`)}`
+          : '';
+      const clean = base.replace(/^\d+[-_.\s]+/, '').trim();
+      const parts = clean.split(/\s+-\s+/);
+      const rawTitle = parts.length > 1 ? parts[0].trim() : clean;
+      const artist = parts.length > 1 ? parts.slice(1).join(' - ').trim() : 'Kidswii Videos';
+      return {
+        id: file.replace(/[^a-z0-9]+/gi, '_').toLowerCase(),
+        num: idx + 1,
+        file,
+        src: `/repowii/videos/${encodeMediaFile(file)}`,
+        title: rawTitle || formatTitle(file),
+        artist,
+        category: /audio|alabanza|worship|hillsong|craft|song/i.test(base) ? 'alabanza' : 'clase',
+        poster,
+        mb: (stat.size / (1024 * 1024)).toFixed(2),
+        local: true
+      };
+    });
+}
+
 export function obtenerResumenMedios() {
   return {
     totalPistas: safeReadDir(LISTA_DIR).filter((f) => AUDIO_EXT.has(path.extname(f).toLowerCase())).length,
+    totalVideos: safeReadDir(VIDEOS_DIR).filter((f) => VID_EXT.has(path.extname(f).toLowerCase())).length,
     totalRecursosLocales: safeReadDir(RECURSOS_DIR).filter((f) => RES_EXT.has(path.extname(f).toLowerCase())).length,
     totalOvejas: safeReadDir(REPOWII_DIR).filter((f) => /^oveja.*\.(mp4|webm)$/i.test(f)).length
   };

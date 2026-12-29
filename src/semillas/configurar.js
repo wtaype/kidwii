@@ -4,35 +4,38 @@ import wii from '../wii.js';
 
 export const RUTAS = {
   horarios: '/',
+  musica: '/musica',
+  videos: '/videos',
   recursos: '/recursos',
   juegos: '/juegos',
-  musica: '/musica',
   oracion: '/oracion',
   ajustes: '/ajustes'
 };
 
 export const NAVEGACION = [
   { id: 'horarios', href: RUTAS.horarios, label: 'Horarios', short: 'Horarios', sub: 'Poster, rol y asist.', icono: 'fa-calendar-days' },
-  { id: 'recursos', href: RUTAS.recursos, label: 'Recursos', short: 'Recursos', sub: 'Guías y dinámicas',   icono: 'fa-book-open' },
-  { id: 'juegos',   href: RUTAS.juegos,   label: 'Juegos',   short: 'Juegos',   sub: 'Trivia, timer y más', icono: 'fa-gamepad' },
   { id: 'musica',   href: RUTAS.musica,   label: 'Música',   short: 'Música',   sub: 'Alabanza y calma',    icono: 'fa-music' },
-  { id: 'oracion',  href: RUTAS.oracion,  label: 'Oración',  short: 'Oración',  sub: 'Muro y promesas',     icono: 'fa-hands-praying' }
+  { id: 'videos',   href: RUTAS.videos,   label: 'Videos',   short: 'Videos',   sub: 'Clases y alabanzas',  icono: 'fa-film' },
+  { id: 'recursos', href: RUTAS.recursos, label: 'Recursos', short: 'Recursos', sub: 'Guías y dinámicas',   icono: 'fa-book-open' },
+  { id: 'juegos',   href: RUTAS.juegos,   label: 'Juegos',   short: 'Juegos',   sub: 'Trivia, timer y más', icono: 'fa-gamepad' }
 ];
 
 export const TITULOS_PAGINA = {
   horarios: 'Actualizar Asistencia',
+  musica: 'Música',
+  videos: 'Videos',
   recursos: 'Recursos',
   juegos: 'Juegos',
-  musica: 'Música',
   oracion: 'Oración',
   ajustes: 'Ajustes'
 };
 
 export const DESCRIPCIONES_PAGINA = {
   horarios: '¡Hola equipo! Revisa los horarios en vivo, actualiza tu asistencia, descarga el póster PNG y comparte en un toque. 💛',
+  musica: 'Alabanzas y música instrumental lista para reproducir y acompañar cada momento. 🎵',
+  videos: 'Videos de alabanza, historias bíblicas y clases listos para proyectar o compartir. 🎬',
   recursos: 'Láminas para colorear, guías, PDFs y materiales listos para clase en LCDP Kids. 🎨',
   juegos: 'Trivia bíblica, versículos, adivinanzas, dinámicas y cronómetro para tus clases Kids. 🎮',
-  musica: 'Alabanzas y música instrumental lista para reproducir y acompañar cada momento. 🎵',
   oracion: 'Comparte motivos de oración, ora por el equipo y recibe una promesa bíblica cada día. 🙏',
   ajustes: 'Personaliza servicios, equipo maestro, estilos del póster y preferencias de Kidswii. ⚙️'
 };

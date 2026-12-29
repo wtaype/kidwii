@@ -1,0 +1,148 @@
+---
+// src/feature/videos/VideosPage.astro
+// Layout limpio estilo YouTube Pro: avatar + título arriba, artista + categoría al costado, volumen + íconos solos y thumbnails automáticos
+import { leerVideosLocales } from '@semillas/media.server.js';
+import { VIDEOS_META, VIDEOS_EXTRA, CAT_VIDEO_LBL } from '@semillas/videos.js';
+
+const locales = leerVideosLocales().map((v) => {
+  const meta = VIDEOS_META[v.file];
+  return meta ? { ...v, ...meta } : v;
+});
+
+const extras = VIDEOS_EXTRA.map((x, idx) => ({
+  id: x.id || `ext_${idx + 1}`,
+  num: 0,
+  file: '',
+  src: x.url || '',
+  title: x.title || 'Video',
+  artist: x.artist || 'YouTube',
+  category: x.category || 'clase',
+  poster: x.poster || '',
+  mb: '',
+  local: false,
+  descripcion: x.descripcion || ''
+}));
+
+const videos = [...locales, ...extras].map((v, i) => ({ ...v, num: i + 1 }));
+const first = videos[0] || null;
+const catsPresentes = [...new Set(videos.map((v) => v.category).filter((c) => CAT_VIDEO_LBL[c]))];
+const showNav = videos.length > 1;
+---
+
+<section class="kw-vid-view" id="vidLayout" aria-label="Videos de alabanza y clase">
+  <!-- COLUMNA PRINCIPAL: Reproductor + info ultra limpia -->
+  <div class="kw-vid-main">
+    <article class="kw-panel kw-vid-player-card">
+      <div class="kw-vid-stage" id="vidStage">
+        {first ? (
+          <video
+            id="kwVidPlayer"
+            controls
+            playsinline
+            preload="metadata"
+            poster={first.poster || undefined}
+            src={first.src}
+          ></video>
+        ) : (
+          <div class="kw-vid-empty-stage">
+            <i class="fa-solid fa-film" aria-hidden="true"></i>
+            <p>Coloca archivos <code>.mp4</code> en <code>public/repowii/videos/</code></p>
+          </div>
+        )}
+        <iframe
+          id="kwVidIframe"
+          class="kw-vid-iframe is-hidden"
+          title="Reproductor de video"
+          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+          allowfullscreen
+        ></iframe>
+      </div>
+
+      <div class="kw-vid-info-box">
+        <div class="kw-vid-head-row">
+          <button type="button" class="kw-vid-avatar" id="btnVidPlay" aria-label="Reproducir o pausar" title="Reproducir o pausar">
+            <i class="fa-solid fa-play" id="icoVidPlay" aria-hidden="true"></i>
+          </button>
+          <div class="kw-vid-head-meta">
+            <h1 id="vidNowTitle">{first?.title || 'Sin videos todavía'}</h1>
+            <div class="kw-vid-submeta">
+              <strong id="vidNowArtist">{first?.artist || 'Agrega .mp4 en public/repowii/videos/'}</strong>
+              <span class="kw-vid-tag" id="vidNowCat">{first ? (CAT_VIDEO_LBL[first.category] || 'Video') : 'Videos'}</span>
+            </div>
+          </div>
+          <button type="button" class="kw-like-pill kw-vid-like-main" id="btnVidLikeHero" aria-label="Me gusta" title="Me gusta">
+            <i class="fa-regular fa-heart" id="icoVidLikeHero" aria-hidden="true"></i>
+            <span id="cntVidLikeHero">0</span>
+          </button>
+        </div>
+
+        <div class="kw-vid-toolbar" role="group" aria-label="Controles de video">
+          <div class="kw-vid-vol" id="vidVolBox">
+            <button type="button" class="kw-vid-ico" id="btnVidMute" aria-label="Silenciar" title="Silenciar">
+              <i class="fa-solid fa-volume-high" id="icoVidMute" aria-hidden="true"></i>
+            </button>
+            <input type="range" id="vidVol" class="kw-vid-vol-range" min="0" max="1" step="0.02" value="1" aria-label="Volumen" />
+          </div>
+
+          <div class="kw-vid-ico-group">
+            {showNav && (
+              <button type="button" class="kw-vid-ico" id="btnVidPrev" aria-label="Video anterior" title="Anterior">
+                <i class="fa-solid fa-chevron-left" aria-hidden="true"></i>
+              </button>
+            )}
+            {showNav && (
+              <button type="button" class="kw-vid-ico" id="btnVidNext" aria-label="Siguiente video" title="Siguiente">
+                <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
+              </button>
+            )}
+            <button type="button" class="kw-vid-ico" id="btnVidPip" aria-label="Ventana flotante (PiP)" title="Ventana flotante">
+              <i class="fa-solid fa-clone" aria-hidden="true"></i>
+            </button>
+            <button type="button" class="kw-vid-ico kw-vid-theater-btn" id="btnVidTheater" aria-label="Modo cine" title="Modo cine">
+              <i class="fa-solid fa-table-columns" aria-hidden="true"></i>
+            </button>
+            <button type="button" class="kw-vid-ico" id="btnVidFull" aria-label="Pantalla completa" title="Pantalla completa">
+              <i class="fa-solid fa-expand" aria-hidden="true"></i>
+            </button>
+            <a id="btnVidDl" href={first?.local ? first.src : '#'} download class:list={['kw-vid-ico is-dl', { 'is-hidden': !first?.local }]} aria-label="Descargar video" title="Descargar MP4">
+              <i class="fa-solid fa-download" aria-hidden="true"></i>
+            </a>
+          </div>
+        </div>
+      </div>
+    </article>
+  </div>
+
+  <!-- COLUMNA LATERAL: Colección con thumbnails 16:9 automáticos, # número y peso MB -->
+  <aside class="kw-panel kw-vid-side" aria-label="Lista de videos">
+    <header class="kw-panel-head">
+      <div class="kw-ph-left">
+        <i class="fa-solid fa-play kw-ph-ico" aria-hidden="true"></i>
+        <h2>A continuación</h2>
+      </div>
+      <span class="kw-count-pill" id="vidCountPill">{videos.length}</span>
+    </header>
+
+    <div class="kw-vid-side-tools">
+      <div class="kw-search-box">
+        <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+        <input type="search" id="inpVidSearch" placeholder="Buscar video..." aria-label="Buscar video" />
+      </div>
+      <div class="kw-v-pills kw-scroll-pills" id="vidFilterPills">
+        <button type="button" class="kw-pill is-active" data-vid-cat="all">Todo ({videos.length})</button>
+        <button type="button" class="kw-pill" data-vid-cat="likes">
+          <i class="fa-solid fa-heart" aria-hidden="true"></i> Likes (<span id="vidLikesCount">0</span>)
+        </button>
+        {catsPresentes.map((c) => (
+          <button type="button" class="kw-pill" data-vid-cat={c}>
+            {CAT_VIDEO_LBL[c]} ({videos.filter((v) => v.category === c).length})
+          </button>
+        ))}
+      </div>
+    </div>
+
+    <div class="kw-vid-list" id="vidGrid"></div>
+  </aside>
+
+  <script type="application/json" id="kwVideosData" set:html={JSON.stringify(videos)}></script>
+</section>

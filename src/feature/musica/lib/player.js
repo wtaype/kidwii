@@ -194,8 +194,11 @@ function bindPersistentOnce() {
     bindMediaSessionHandlers();
   }
 
-  // Hook consumido por principal.js en cada cambio de ruta SPA
-  window.__kwPlayer = { syncVisibility: syncMiniPlayer };
+  // Hook consumido por principal.js y /videos (solo pausa música al dar Play a un video)
+  window.__kwPlayer = {
+    syncVisibility: syncMiniPlayer,
+    pause: () => { getAudio()?.pause(); }
+  };
 }
 
 export function loadTrack(i, autoPlay = true, fromUrlParam = false) {

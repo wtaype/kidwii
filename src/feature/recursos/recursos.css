@@ -289,7 +289,6 @@
   padding: 2px;
 }
 .kw-row-thumb.is-icon { background: var(--kw-sky-soft); color: var(--txe); font-size: 1.15rem; }
-.kw-row-thumb.is-videos { background: var(--kw-violet-soft); color: var(--kw-violet); }
 .kw-row-thumb.is-referencias { background: var(--kw-sun-soft); color: var(--kw-sun-hv); }
 .kw-row-thumb img { width: 100%; height: 100%; object-fit: contain; display: block; }
 .kw-row-thumb img.is-cover { object-fit: cover; }
@@ -312,10 +311,10 @@
 }
 .kw-add-btn { min-height: 34px; padding: 0 14px; border-radius: 9999px; font-size: 0.78rem; }
 
-/* ── Fila de 4 tarjetas de categoría (acceso rápido + conteo real) ────────── */
+/* ── Fila de 3 tarjetas de categoría (acceso rápido + conteo real) ────────── */
 .kw-cat-strip {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px;
 }
 .kw-cat-card {

@@ -4,7 +4,6 @@
 import { ClientRouter } from 'astro:transitions';
 import Sidebar from '@componentes/Sidebar.astro';
 import Mobile from '@componentes/Mobile.astro';
-import AboutModal from '@componentes/AboutModal.astro';
 import { configurar, TEMA_COLORES } from '@semillas';
 
 import witemaCss from '@wicss/witema.css?inline';
@@ -97,7 +96,6 @@ const colorNoche = TEMA_COLORES.noche;
     </div>
 
     <Mobile />
-    <AboutModal />
 
     {/* Cascarón persistente vacío (0 bytes de audio y 0 KB de JS de música en primera carga de /) */}
     <audio id="kwAudio" preload="none" transition:persist="kw-audio"></audio>

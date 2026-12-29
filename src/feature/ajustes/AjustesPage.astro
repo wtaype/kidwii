@@ -1,6 +1,14 @@
 ---
 // src/feature/ajustes/AjustesPage.astro
-// Diseño limpio tipo TimeWii: cabecera compacta + 4 tarjetas con filas y switches reales
+// Diseño limpio tipo TimeWii: cabecera compacta + 4 tarjetas + Acerca de integrado (sin modal/tabs)
+import wii from '@wii';
+import { configurar } from '@semillas';
+
+const actualizado = new Intl.DateTimeFormat('es-PE', {
+  timeZone: 'America/Lima',
+  dateStyle: 'short',
+  timeStyle: 'short'
+}).format(new Date());
 ---
 
 <section class="kw-set-view" aria-label="Ajustes y preferencias">
@@ -188,6 +196,62 @@
           </button>
           <button type="button" class="kw-btn kw-btn-soft" id="btnResetServices">Restablecer</button>
         </div>
+      </div>
+    </article>
+
+    <!-- 5. Acerca de Kidswii (integrado, sin modal ni tabs) -->
+    <article class="kw-panel kw-set-about-card" id="acerca">
+      <header class="kw-panel-head">
+        <div class="kw-ph-left">
+          <i class="fa-solid fa-circle-info kw-ph-ico" aria-hidden="true"></i>
+          <h2>Acerca de {wii.app}</h2>
+        </div>
+        <div class="kw-ph-right">
+          <span class="kw-set-tag">{wii.slogan}</span>
+          <span class="kw-count-pill">v{wii.version}</span>
+        </div>
+      </header>
+      <div class="kw-set-about-body">
+        <p class="kw-set-about-lead">
+          Panel ligero para iglesia infantil: horarios en vivo, poster PNG con código QR, registro de asistencias,
+          música continua, videos, recursos para maestros, juegos bíblicos y muro de oración.
+        </p>
+
+        <div class="kw-set-about-grid">
+          <div class="kw-set-about-item">
+            <i class="fa-solid fa-bolt" aria-hidden="true"></i>
+            <div>
+              <strong>Velocidad instantánea</strong>
+              <p>Carga local en 0 ms con caché persistente y carga bajo demanda por módulo.</p>
+            </div>
+          </div>
+          <div class="kw-set-about-item">
+            <i class="fa-solid fa-database" aria-hidden="true"></i>
+            <div>
+              <strong>Firebase organizado</strong>
+              <p>Cloud Firestore en tiempo real con fechas ISO, caché offline y cola de reintento.</p>
+            </div>
+          </div>
+          <div class="kw-set-about-item">
+            <i class="fa-solid fa-music" aria-hidden="true"></i>
+            <div>
+              <strong>Multimedia sin cortes</strong>
+              <p>Reproductor continuo de música entre rutas y galería de videos con MediaSession.</p>
+            </div>
+          </div>
+          <div class="kw-set-about-item">
+            <i class="fa-solid fa-mobile-screen" aria-hidden="true"></i>
+            <div>
+              <strong>Listo para celular</strong>
+              <p>PWA instalable, póster 4:5 por defecto en móvil y tema Luz / Noche automático.</p>
+            </div>
+          </div>
+        </div>
+
+        <footer class="kw-set-about-meta">
+          <span><i class="fa-solid fa-clock" aria-hidden="true"></i> Actualizado: <b>{actualizado}</b></span>
+          <span>{wii.app} · {wii.by} · {configurar.anio}</span>
+        </footer>
       </div>
     </article>
   </div>

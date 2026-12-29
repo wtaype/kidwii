@@ -1,5 +1,5 @@
 // src/feature/recursos/recursos.js
-// Showcase overlay (A color / Para pintar) + Lista escalable (láminas, videos, PDFs, enlaces) + likes en vivo
+// Showcase overlay (A color / Para pintar) + Lista escalable (láminas, PDFs, enlaces) + likes en vivo
 import { Mensaje } from '@widev/mensajes.js';
 import { wicopy } from '@widev/copy.js';
 import { getls, savels } from '@widev/storage.js';
@@ -24,12 +24,7 @@ const safeUrl = (raw) => {
   const u = String(raw || '').trim();
   return /^(https?:\/\/|\/)/i.test(u) ? u : '';
 };
-const getYtId = (url) => {
-  const m = String(url || '').match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/|shorts\/))([a-zA-Z0-9_-]{11})/);
-  return m ? m[1] : '';
-};
 const isImgUrl = (url) => /\.(jpe?g|png|webp|svg)(\?.*)?$/i.test(url);
-const isVidUrl = (url) => /\.(mp4|webm)(\?.*)?$/i.test(url);
 const recLikeKey = (id) => `rec_${id}`;
 
 const getJsonScript = (id, fallback) => {
@@ -117,17 +112,12 @@ export function init() {
     const multi = slides.length > 1;
     slideIdx = multi ? ((slideIdx % slides.length) + slides.length) % slides.length : 0;
     const curSlide = slides[slideIdx] || null;
-    const ytId = getYtId(item.url);
     const cat = CAT_ICO[item.categoria] ? item.categoria : 'referencias';
 
-    // Media principal (soporta pares de láminas WebP, videos MP4, YouTube, PDFs y enlaces)
+    // Media principal (pares de láminas WebP, PDFs y enlaces)
     if (media) {
       if (curSlide) {
         media.innerHTML = `<img id="showMainImg" src="${esc(curSlide.url)}" alt="${esc(item.titulo)} — ${esc(curSlide.label)}" decoding="async" />`;
-      } else if (ytId) {
-        media.innerHTML = `<iframe src="https://www.youtube.com/embed/${ytId}" title="${esc(item.titulo)}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>`;
-      } else if (isVidUrl(item.url)) {
-        media.innerHTML = `<video src="${esc(item.url)}" controls playsinline></video>`;
       } else {
         media.innerHTML = `<i class="fa-solid ${CAT_ICO[cat]} kw-show-ph-ico" aria-hidden="true"></i>`;
       }
@@ -210,8 +200,7 @@ export function init() {
     wrap.innerHTML = list.map((r) => {
       const cat = CAT_ICO[r.categoria] ? r.categoria : 'referencias';
       const active = r.codigo === activeId;
-      const ytId = getYtId(r.url);
-      const firstImg = r.slides?.[0]?.url || (ytId ? `https://img.youtube.com/vi/${ytId}/hqdefault.jpg` : '');
+      const firstImg = r.slides?.[0]?.url || '';
       const k = recLikeKey(r.codigo);
       const liked = hasLiked(k);
       const hasPair = r.slides?.length > 1;
@@ -221,7 +210,7 @@ export function init() {
       return `<div class="kw-res-row${active ? ' is-active' : ''}" role="button" tabindex="0" data-pick-res="${esc(r.codigo)}">
         <span class="kw-row-thumb${firstImg ? '' : ` is-icon is-${cat}`}">
           ${firstImg
-            ? `<img src="${esc(firstImg)}" alt="${esc(r.titulo)}" loading="lazy" decoding="async" class="${ytId ? 'is-cover' : ''}" />`
+            ? `<img src="${esc(firstImg)}" alt="${esc(r.titulo)}" loading="lazy" decoding="async" />`
             : `<i class="fa-solid ${CAT_ICO[cat]}" aria-hidden="true"></i>`}
         </span>
         <span class="kw-row-meta">
@@ -356,7 +345,6 @@ export function init() {
     const sel = $('resCat');
     if (!sel || !val) return;
     if (/\.pdf(\?|$)/i.test(val)) sel.value = 'pdfs';
-    else if (/youtube\.com|youtu\.be|\.mp4(\?|$)|\.webm(\?|$)/i.test(val)) sel.value = 'videos';
     else if (/\.(jpe?g|png|webp|svg)(\?|$)|pinterest\./i.test(val)) sel.value = 'pintar';
   });
 
@@ -368,7 +356,7 @@ export function init() {
     const url = safeUrl(rawUrl);
     if (rawUrl && !url) { Mensaje('Usa un enlace válido (https://...)', 'warning'); return; }
     const categoria = $('resCat')?.value || 'referencias';
-    const tipo = categoria === 'pdfs' ? 'pdf' : categoria === 'videos' ? 'video' : categoria === 'pintar' ? 'imagen' : 'enlace';
+    const tipo = categoria === 'pdfs' ? 'pdf' : categoria === 'pintar' ? 'imagen' : 'enlace';
     const btn = $('btnSaveRes'); if (btn) btn.disabled = true;
 
     const payload = {

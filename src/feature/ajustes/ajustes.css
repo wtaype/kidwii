@@ -138,13 +138,46 @@
 .kw-switch input:checked + .kw-switch-track::after { transform: translate(20px, -50%); }
 .kw-switch input:focus-visible + .kw-switch-track { outline: 2px solid var(--mco); outline-offset: 2px; }
 
+/* ── Tarjeta Acerca de (ancho completo, sin modal ni tabs) ───────────────── */
+.kw-set-about-card { grid-column: 1 / -1; }
+.kw-set-about-body { padding: 14px 16px; display: flex; flex-direction: column; gap: 12px; }
+.kw-set-about-lead { font-size: 0.82rem; color: var(--tx2); line-height: 1.5; }
+.kw-set-about-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.kw-set-about-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 11px 12px;
+  background: var(--inp);
+  border: 1px solid var(--border);
+  border-radius: 1.1vh;
+}
+.kw-set-about-item i { font-size: 0.96rem; color: var(--txe); flex-shrink: 0; margin-top: 2px; }
+.kw-set-about-item strong { display: block; font-size: 0.8rem; font-weight: 800; color: var(--tx1); margin-bottom: 2px; line-height: 1.25; }
+.kw-set-about-item p { font-size: 0.73rem; color: var(--tx3); line-height: 1.38; }
+.kw-set-about-meta {
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  font-size: 0.73rem;
+  color: var(--tx3);
+  font-weight: 600;
+}
+
 /* ── Responsive ───────────────────────────────────────────────────────────── */
+@media (max-width: 1120px) {
+  .kw-set-about-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 @media (max-width: 960px) {
   .kw-set-grid { grid-template-columns: 1fr; }
 }
 @media (max-width: 560px) {
   .kw-set-hero { flex-direction: column; align-items: flex-start; padding: 12px 14px; }
-  .kw-set-fields { grid-template-columns: 1fr; }
+  .kw-set-fields, .kw-set-about-grid { grid-template-columns: 1fr; }
   .kw-set-row { flex-wrap: wrap; gap: 8px; padding: 11px 14px; }
-  .kw-set-block, .kw-set-foot { padding-inline: 14px; }
+  .kw-set-block, .kw-set-foot, .kw-set-about-body { padding-inline: 14px; }
 }

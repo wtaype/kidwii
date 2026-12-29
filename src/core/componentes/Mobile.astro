@@ -20,9 +20,16 @@ const itemsNav = configurar.navegacion;
     <button type="button" class="kw-ico-btn" data-action="toggle-tema" aria-label="Cambiar tema" title="Cambiar tema">
       <i class="fa-solid fa-moon" data-tema-ico aria-hidden="true"></i>
     </button>
-    <button type="button" class="kw-ico-btn" data-action="open-about" aria-label="Acerca de Kidswii" title="Acerca de">
-      <i class="fa-solid fa-heart" aria-hidden="true"></i>
-    </button>
+    <a
+      href={RUTAS.oracion}
+      class:list={['kw-ico-btn', { 'is-active': esRutaActiva(RUTAS.oracion, currentPath) }]}
+      data-nav-link
+      data-astro-prefetch="hover"
+      aria-label="Oración"
+      title="Muro de oración y promesas"
+    >
+      <i class="fa-solid fa-hands-praying" aria-hidden="true"></i>
+    </a>
     <a
       href={RUTAS.ajustes}
       class:list={['kw-ico-btn', { 'is-active': esRutaActiva(RUTAS.ajustes, currentPath) }]}

@@ -5,24 +5,27 @@ import Principal from '@layouts/Principal.astro';
 import { configurar, RUTAS, TITULOS_PAGINA, DESCRIPCIONES_PAGINA } from '@semillas';
 
 import HorariosPage from '@feature/horarios/HorariosPage.astro';
+import MusicaPage from '@feature/musica/MusicaPage.astro';
+import VideosPage from '@feature/videos/VideosPage.astro';
 import RecursosPage from '@feature/recursos/RecursosPage.astro';
 import JuegosPage from '@feature/juegos/JuegosPage.astro';
-import MusicaPage from '@feature/musica/MusicaPage.astro';
 import OracionPage from '@feature/oracion/OracionPage.astro';
 import AjustesPage from '@feature/ajustes/AjustesPage.astro';
 
 import horariosCss from '@feature/horarios/horarios.css?inline';
+import musicaCss from '@feature/musica/musica.css?inline';
+import videosCss from '@feature/videos/videos.css?inline';
 import recursosCss from '@feature/recursos/recursos.css?inline';
 import juegosCss from '@feature/juegos/juegos.css?inline';
-import musicaCss from '@feature/musica/musica.css?inline';
 import oracionCss from '@feature/oracion/oracion.css?inline';
 import ajustesCss from '@feature/ajustes/ajustes.css?inline';
 
 const MODULOS = [
   { id: 'horarios', page: HorariosPage, css: horariosCss },
+  { id: 'musica',   page: MusicaPage,   css: musicaCss },
+  { id: 'videos',   page: VideosPage,   css: videosCss },
   { id: 'recursos', page: RecursosPage, css: recursosCss },
   { id: 'juegos',   page: JuegosPage,   css: juegosCss },
-  { id: 'musica',   page: MusicaPage,   css: musicaCss },
   { id: 'oracion',  page: OracionPage,  css: oracionCss },
   { id: 'ajustes',  page: AjustesPage,  css: ajustesCss }
 ] as const;

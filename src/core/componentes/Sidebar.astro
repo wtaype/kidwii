@@ -48,10 +48,16 @@ const itemsNav = configurar.navegacion;
       <span data-tema-txt data-luz="Modo Luz" data-noche="Modo Noche">Modo Noche</span>
     </button>
 
-    <button type="button" class="kw-util-btn" data-action="open-about" title="Información de Kidswii">
-      <i class="fa-solid fa-heart" aria-hidden="true"></i>
-      <span>Acerca de</span>
-    </button>
+    <a
+      href={RUTAS.oracion}
+      class:list={['kw-util-btn', { 'is-active': esRutaActiva(RUTAS.oracion, currentPath) }]}
+      data-nav-link
+      data-astro-prefetch="hover"
+      title="Muro de oración y promesas"
+    >
+      <i class="fa-solid fa-hands-praying" aria-hidden="true"></i>
+      <span>Oración</span>
+    </a>
 
     <a
       href={RUTAS.ajustes}

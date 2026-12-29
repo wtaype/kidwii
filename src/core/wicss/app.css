@@ -693,7 +693,7 @@ html.kw-collapsed .kw-sync-pill { width: 32px; margin: 0 auto; }
   }
 }
 
-/* ── Modal About (estilo limpio compatible con KidsWii) ───────────────────── */
+/* ── Backdrop reutilizable (usado por modal de presentación en /juegos) ───── */
 .wii-modal-backdrop {
   position: fixed;
   inset: 0;
@@ -706,77 +706,6 @@ html.kw-collapsed .kw-sync-pill { width: 32px; margin: 0 auto; }
   justify-content: center;
   padding: 16px;
 }
-.wii-modal-dialog {
-  background: var(--wb);
-  border: 1px solid var(--border);
-  border-radius: var(--kw-r);
-  width: min(720px, 95vw);
-  max-height: 90dvh;
-  overflow-y: auto;
-  box-shadow: 0 24px 56px rgba(0, 0, 0, 0.45);
-  display: flex;
-  flex-direction: column;
-}
-.wii-modal-header {
-  padding: 14px 18px;
-  border-bottom: 1px solid var(--border);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-.wii-modal-header-left { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
-.wii-modal-brand-badge { display: flex; align-items: center; gap: 9px; font-size: 1.05rem; font-weight: 800; color: var(--tx1); }
-.wii-modal-brand-badge img { width: 28px; height: 28px; border-radius: 0.7vh; object-fit: cover; }
-.wii-modal-brand-badge b { color: var(--kw-sky); }
-.wii-pill-secure {
-  background: var(--kw-sky-soft);
-  color: var(--txe);
-  border: 1px solid var(--border-accent);
-  padding: 2px 9px;
-  border-radius: 9999px;
-  font-weight: 700;
-  font-size: 0.7rem;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-}
-.wii-modal-close-btn {
-  background: transparent;
-  border: none;
-  color: var(--tx3);
-  font-size: 1.15rem;
-  cursor: pointer;
-  padding: 4px 8px;
-  border-radius: 0.7vh;
-}
-.wii-modal-close-btn:hover { background: var(--inp); color: var(--tx1); }
-.wii-modal-body { padding: 18px; display: flex; flex-direction: column; gap: 14px; }
-.wii-about-meta { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; font-size: 0.76rem; color: var(--tx3); font-weight: 600; }
-.wii-about-lead { font-size: 0.86rem; color: var(--tx2); line-height: 1.55; }
-.wii-about-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-@media (max-width: 640px) { .wii-about-grid { grid-template-columns: 1fr; } }
-.wii-about-card {
-  display: flex;
-  gap: 11px;
-  padding: 12px;
-  background: var(--inp);
-  border: 1px solid var(--border);
-  border-radius: var(--kw-r);
-}
-.wii-about-card-icon { font-size: 1.1rem; color: var(--txe); flex-shrink: 0; margin-top: 2px; }
-.wii-about-card-info h3 { font-size: 0.86rem; font-weight: 800; color: var(--tx1); margin-bottom: 2px; }
-.wii-about-card-info p { font-size: 0.77rem; color: var(--tx3); line-height: 1.4; }
-.wii-modal-footer {
-  padding: 12px 18px;
-  border-top: 1px solid var(--border);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-.wii-about-copy { font-size: 0.74rem; color: var(--tx3); }
 
 /* ── Skeleton amigable (solo cuando NO hay caché local) ──────────────────── */
 .kw-skel {

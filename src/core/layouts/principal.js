@@ -41,15 +41,6 @@ export function syncEstadoNubeUI(estado) {
   document.querySelectorAll('[data-sync-txt]').forEach((el) => { el.textContent = texto; });
 }
 
-function setAboutModal(open) {
-  const modal = document.getElementById('modalAboutBackdrop');
-  if (!modal) return;
-  modal.classList.toggle('is-hidden', !open);
-  modal.setAttribute('aria-hidden', open ? 'false' : 'true');
-  document.documentElement.classList.toggle('kw-modal-open', open);
-  document.body.classList.toggle('kw-modal-open', open);
-}
-
 function syncScrollTopUI() {
   const btn = document.getElementById('btnScrollTop');
   if (btn) btn.classList.toggle('is-visible', window.scrollY > 360);
@@ -103,24 +94,11 @@ if (typeof window !== 'undefined' && !window.__kwShellBound) {
         toggleSidebar();
         return;
       }
-      if (action === 'open-about') {
-        e.preventDefault();
-        setAboutModal(true);
-        return;
-      }
-      if (action === 'close-about') {
-        e.preventDefault();
-        setAboutModal(false);
-        return;
-      }
       if (action === 'scroll-top') {
         e.preventDefault();
         window.scrollTo({ top: 0, behavior: 'smooth' });
         return;
       }
-    }
-    if (target?.id === 'modalAboutBackdrop') {
-      setAboutModal(false);
     }
   });
 
@@ -138,11 +116,6 @@ if (typeof window !== 'undefined' && !window.__kwShellBound) {
       return;
     }
     if (e.key === 'Escape') {
-      const about = document.getElementById('modalAboutBackdrop');
-      if (about && !about.classList.contains('is-hidden')) {
-        setAboutModal(false);
-        return;
-      }
       window.dispatchEvent(new CustomEvent('kw:escape'));
     }
   });
