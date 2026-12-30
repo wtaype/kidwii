@@ -17,14 +17,36 @@ export const CAT_VIDEO_LBL = {
 };
 
 export const VIDEOS_META = {
-  // Ejemplo para sobrescribir un archivo local exacto:
-  // 'Pursue (Audio) - Hillsong Young & Free.mp4': {
-  //   title: 'Pursue',
-  //   artist: 'Hillsong Young & Free',
-  //   category: 'alabanza',
-  //   edad: 'Todas',
-  //   descripcion: 'Alabanza para iniciar o cerrar la reunión Kids.'
-  // }
+  'Evan Craft - Océanos (Donde Mis Pies Pueden Fallar) (Ft. Carley Redpath) [Hillsong United - Oceans].mp4': {
+    title: 'Océanos (Donde Mis Pies Pueden Fallar)',
+    artist: 'Evan Craft ft. Carley Redpath · Hillsong United',
+    category: 'alabanza'
+  },
+  'Por mi murio - Hillsong Global Project Español ft Marco Barrientos (Letras).mp4': {
+    title: 'Por Mí Murió (Letras)',
+    artist: 'Hillsong Global Project Español ft. Marco Barrientos',
+    category: 'alabanza'
+  },
+  'Pursue (Audio) - Hillsong Young & Free.mp4': {
+    title: 'Pursue (Audio)',
+    artist: 'Hillsong Young & Free',
+    category: 'alabanza'
+  },
+  'Vida Tú Me Das (Audio) - Hillsong Young  Free.mp4': {
+    title: 'Vida Tú Me Das (Audio)',
+    artist: 'Hillsong Young & Free',
+    category: 'alabanza'
+  },
+  'Vine a adorarte - Xtreme Kids.mp4': {
+    title: 'Vine a Adorarte',
+    artist: 'Xtreme Kids',
+    category: 'alabanza'
+  },
+  'Vivo Estás (Alive) - Lyric Video  Hillsong en Español.mp4': {
+    title: 'Vivo Estás (Alive) · Lyric Video',
+    artist: 'Hillsong en Español',
+    category: 'alabanza'
+  }
 };
 
 export const VIDEOS_EXTRA = [
