@@ -101,16 +101,20 @@ const ovejaInicial = ovejas[0] || {
       </header>
 
       <div class="kw-sat-bar" aria-label="Sábados del mes">
-        <span class="kw-sat-lbl">
+        <span class="kw-sat-lbl" id="lblSatTitle" title="Sábados del mes">
           <i class="fa-solid fa-calendar-plus" aria-hidden="true"></i>
-          <span class="kw-sat-word">Sáb</span>
-          <span id="lblSatMonth">Dic:</span>
+          <span>Sáb:</span>
         </span>
         <div class="kw-sat-chips" id="satChips"></div>
-        <button type="button" class="kw-chip-act kw-roster-tog" id="btnToggleRosterChips" title="Mostrar u ocultar chips rápidos del equipo" aria-label="Equipo">
-          <i class="fa-solid fa-users" aria-hidden="true"></i>
-          <span>Equipo</span>
-        </button>
+        <div class="kw-sat-acts">
+          <button type="button" class="kw-chip-act kw-sat-ico-btn" id="btnOpenHistorial" title="Historial de cambios y restaurar" aria-label="Historial de cambios y restaurar">
+            <i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i>
+          </button>
+          <button type="button" class="kw-chip-act kw-roster-tog" id="btnToggleRosterChips" title="Mostrar u ocultar chips rápidos del equipo" aria-label="Equipo">
+            <i class="fa-solid fa-users" aria-hidden="true"></i>
+            <span>Equipo</span>
+          </button>
+        </div>
       </div>
 
       <div class="kw-roster-strip is-hidden" id="rosterChipsWrap" aria-label="Agregar servidor en 1 toque">
@@ -124,6 +128,19 @@ const ovejaInicial = ovejas[0] || {
           <button type="button" class="kw-chip-act" id="btnClonePrevMonth">
             <i class="fa-solid fa-copy" aria-hidden="true"></i>
             <span>Copiar anterior</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="kw-undo-bar is-hidden" id="kwUndoBar" role="status" aria-live="polite">
+        <span id="kwUndoTxt">Cambio guardado</span>
+        <div class="kw-undo-acts">
+          <button type="button" class="kw-chip-act is-undo" id="btnUndoLast">
+            <i class="fa-solid fa-rotate-left" aria-hidden="true"></i>
+            <span>Deshacer</span>
+          </button>
+          <button type="button" class="kw-xs-btn" id="btnUndoClose" aria-label="Cerrar aviso">
+            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
           </button>
         </div>
       </div>
@@ -286,6 +303,31 @@ const ovejaInicial = ovejas[0] || {
         </button>
       </div>
     </article>
+  </div>
+
+  <!-- Modal Historial de cambios y Restaurar en 1 toque -->
+  <div class="modal-overlay" id="modalHistorial" role="dialog" aria-modal="true" aria-labelledby="histModalTitle">
+    <div class="kw-hist-modal">
+      <header class="kw-hist-head">
+        <div>
+          <h3 id="histModalTitle"><i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i> Historial de cambios</h3>
+          <small id="histModalSub">Últimos movimientos del mes</small>
+        </div>
+        <button type="button" class="kw-xs-btn modal-close-btn" data-modal-close aria-label="Cerrar historial">
+          <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+        </button>
+      </header>
+      <div class="kw-hist-list" id="histListWrap">
+        <p class="kw-tiny-lbl kw-hist-empty">Cargando historial...</p>
+      </div>
+      <footer class="kw-hist-foot">
+        <label class="kw-hist-author">
+          <span>Tu nombre (opcional):</span>
+          <input type="text" id="inpHistAutor" class="kw-inp-sm" maxlength="32" placeholder="Ej: Patricia" autocomplete="given-name" />
+        </label>
+        <button type="button" class="kw-act-btn" data-modal-close>Cerrar</button>
+      </footer>
+    </div>
   </div>
 
   <script type="application/json" id="kwOvejasData" set:html={JSON.stringify(ovejas)}></script>

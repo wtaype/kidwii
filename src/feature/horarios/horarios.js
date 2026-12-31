@@ -4,17 +4,24 @@ import { Mensaje } from '@widev/mensajes.js';
 import { getls, savels } from '@widev/storage.js';
 import { Saludar } from '@widev/saludo.js';
 import { abrirGaleria } from '@widev/galeria.js';
-import { cerrarTodos } from '@widev/modales.js';
+import { abrirModal, cerrarTodos } from '@widev/modales.js';
+import { wiConfirmar } from '@widev/confirmar.js';
 import { COL_FIRESTORE, MESES_ES, STORAGE_KEYS, HORAS_PERSIST } from '@semillas';
 import { SERVICIOS_BASE, AJUSTES_BASE, SEED_DEC_2026, KEEPER_QUOTES } from '@semillas/horarios.js';
 import {
   fechaIsoHoy,
   mesClaveDe,
   rangoMesIso,
+  tiempoRelativo,
   leerCacheLocal,
   leerDocSmart,
   refrescarDoc,
   guardarDocDebounced,
+  guardarCampoDoc,
+  guardarCampoDebounced,
+  cancelarDebounced,
+  registrarHistorial,
+  listarHistorial,
   suscribirDoc,
   leerAjustes,
   onEstadoNube,
@@ -36,6 +43,8 @@ const norm = (s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g,
 const isoDe = (y, m, d) => `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
 const diaDeIso = (iso) => Number(String(iso).slice(8, 10)) || 1;
 const horCacheKey = (mk) => `${STORAGE_KEYS.horarioPrefijo}${mk}`;
+const histCacheKey = (mk) => `${STORAGE_KEYS.horarioPrefijo}hist_${mk}`;
+const AUTOR_KEY = 'kw_hor_autor_v1';
 
 const getDaysOfWeek = (y, m, dow) => {
   const res = [];
@@ -131,6 +140,69 @@ export function init() {
   let attRaf = 0;
   let unsubMes = null;
   let keeperTimer = null;
+  let activeCellKey = '';
+  let confirmingRemoval = false;
+  let confirmingCellKey = '';
+  let undoState = null;
+  let undoTimer = null;
+  const savedCellMap = new Map();
+  const guardTimers = new Map();
+  const cellKeyOf = (d, s) => `${d}:${s}`;
+  const getHistAutor = () => String(getls(AUTOR_KEY) || '').trim() || 'Equipo Kids';
+  const srvNombre = (sId) => (servicios.find((x) => x.id === sId)?.nombre || sId).replace(/\s*\(noche\)/i, '');
+  const dayLabelOf = (iso) => {
+    const col = getActiveCols().find((c) => c.iso === iso);
+    if (col) return `${col.label} ${MESES_ES[curMonth].slice(0, 3)}`;
+    return iso;
+  };
+  const syncSavedMap = (data, preserveKey = '') => {
+    const prevKeep = preserveKey ? savedCellMap.get(preserveKey) : null;
+    savedCellMap.clear();
+    const celdas = data?.celdas || {};
+    Object.entries(celdas).forEach(([dIso, srvObj]) => {
+      Object.entries(srvObj || {}).forEach(([sId, cVal]) => {
+        savedCellMap.set(cellKeyOf(dIso, sId), {
+          texto: String(cVal?.texto || ''),
+          especial: Boolean(cVal?.especial)
+        });
+      });
+    });
+    if (preserveKey && prevKeep) savedCellMap.set(preserveKey, prevKeep);
+  };
+  const clearGuardTimer = (ck) => {
+    const t = guardTimers.get(ck);
+    if (t) { clearTimeout(t); guardTimers.delete(ck); }
+  };
+  const hideUndoBar = () => {
+    if (undoTimer) { clearTimeout(undoTimer); undoTimer = null; }
+    undoState = null;
+    $('kwUndoBar')?.classList.add('is-hidden');
+  };
+  const showUndoBar = (state, msg) => {
+    if (undoTimer) clearTimeout(undoTimer);
+    undoState = state;
+    const txt = $('kwUndoTxt');
+    if (txt) txt.textContent = msg;
+    $('kwUndoBar')?.classList.remove('is-hidden');
+    undoTimer = window.setTimeout(hideUndoBar, 12000);
+  };
+  const detectRemovedPeople = (prevText, nextText) => {
+    const prev = parsePeople(prevText);
+    if (!prev.length) return [];
+    const next = parsePeople(nextText);
+    const nextKeys = new Set(next.map((p) => p.key));
+    const missing = prev.filter((p) => p.name.length >= 3 && !nextKeys.has(p.key));
+    if (!missing.length) return [];
+    if (next.length >= prev.length) {
+      const onlyTypoFix = missing.every((m) => next.some((n) => {
+        const a = m.key, b = n.key;
+        const pfx = Math.min(3, a.length, b.length);
+        return Math.abs(a.length - b.length) <= 2 && pfx >= 2 && a.slice(0, pfx) === b.slice(0, pfx);
+      }));
+      if (onlyTypoFix) return [];
+    }
+    return missing;
+  };
 
   const savePrefs = () => {
     savels(STORAGE_KEYS.posterPrefs, {
@@ -307,17 +379,150 @@ export function init() {
     });
   };
 
-  // ── Persistencia Read-Smart + Debounce 700 ms ─────────────────────────────
+  // ── Persistencia granular por celda + historial inmutable ──────────────────
+  const baseMesDoc = () => ({ ...mesData, ...rangoMesIso(curYear, curMonth), activo: true });
+
   const persistMes = () => {
     const mk = mesClaveDe(curYear, curMonth);
     guardarDocDebounced({
       key: `hor:${mk}`,
       col: COL_FIRESTORE.horarios,
       docId: mk,
-      data: { ...mesData, ...rangoMesIso(curYear, curMonth), activo: true },
+      data: baseMesDoc(),
       cacheKey: horCacheKey(mk),
       delayMs: 700
     });
+  };
+
+  const persistCampoMes = (fieldPath, value, { immediate = false, delayMs = 600 } = {}) => {
+    const mk = mesClaveDe(curYear, curMonth);
+    const opts = {
+      key: `hor:${mk}:${fieldPath}`,
+      col: COL_FIRESTORE.horarios,
+      docId: mk,
+      fieldPath,
+      value,
+      baseDoc: baseMesDoc(),
+      cacheKey: horCacheKey(mk),
+      delayMs
+    };
+    if (immediate) return guardarCampoDoc(opts);
+    guardarCampoDebounced(opts);
+  };
+
+  const commitCelda = (dayIso, srvId, { immediate = false, tipo = 'editar', prevOverride = null, skipUndo = false } = {}) => {
+    const mk = mesClaveDe(curYear, curMonth);
+    const k = cellKeyOf(dayIso, srvId);
+    const cell = { texto: String(getCell(dayIso, srvId).texto || ''), especial: Boolean(getCell(dayIso, srvId).especial) };
+    const prev = prevOverride || savedCellMap.get(k) || { texto: '', especial: false };
+    const fieldPath = `celdas.${dayIso}.${srvId}`;
+    const label = `${dayLabelOf(dayIso)} · ${srvNombre(srvId)}`;
+    const cambioTexto = prev.texto.trim() !== cell.texto.trim();
+    const cambioAlgo = prev.texto !== cell.texto || prev.especial !== cell.especial;
+
+    if (!cambioAlgo && !prevOverride) {
+      cancelarDebounced(`hor:${mk}:${fieldPath}`);
+      return;
+    }
+
+    const finalize = () => {
+      savedCellMap.set(k, { ...cell });
+      if (cambioTexto) {
+        if (!skipUndo) {
+          const msg = tipo === 'quitar' ? `Quitado en ${label}` : tipo === 'restaurar' ? `Restaurado en ${label}` : `Guardado en ${label}`;
+          showUndoBar({ mk, dayIso, srvId, prevCell: { ...prev }, label }, msg);
+        }
+        registrarHistorial({
+          col: COL_FIRESTORE.horarios,
+          docId: mk,
+          cacheKey: histCacheKey(mk),
+          entry: {
+            diaIso: dayIso,
+            servicioId: srvId,
+            servicioNombre: srvNombre(srvId),
+            antes: prev.texto,
+            despues: cell.texto,
+            autor: getHistAutor(),
+            tipo
+          }
+        });
+      }
+    };
+
+    if (immediate) {
+      cancelarDebounced(`hor:${mk}:${fieldPath}`);
+      finalize();
+      guardarCampoDoc({ col: COL_FIRESTORE.horarios, docId: mk, fieldPath, value: cell, baseDoc: baseMesDoc(), cacheKey: horCacheKey(mk), pendKey: `hor:${mk}:${fieldPath}` });
+      return;
+    }
+
+    guardarCampoDebounced({
+      key: `hor:${mk}:${fieldPath}`,
+      col: COL_FIRESTORE.horarios,
+      docId: mk,
+      fieldPath,
+      value: cell,
+      baseDoc: baseMesDoc(),
+      cacheKey: horCacheKey(mk),
+      delayMs: 700,
+      onSaved: finalize
+    });
+  };
+
+  const evaluarYGuardarCelda = async (dayIso, srvId, { onBlur = false } = {}) => {
+    const k = cellKeyOf(dayIso, srvId);
+    const cellNow = getCell(dayIso, srvId);
+    const prev = savedCellMap.get(k) || { texto: '', especial: false };
+    const removed = detectRemovedPeople(prev.texto, cellNow.texto);
+
+    if (!removed.length) {
+      clearGuardTimer(k);
+      commitCelda(dayIso, srvId, { immediate: onBlur, tipo: 'editar' });
+      return;
+    }
+
+    // Hay 1+ nombres borrados: frenar guardado en la nube y confirmar antes de borrar
+    const mk = mesClaveDe(curYear, curMonth);
+    cancelarDebounced(`hor:${mk}:celdas.${dayIso}.${srvId}`);
+    clearGuardTimer(k);
+
+    const runCheck = async () => {
+      if (confirmingRemoval || !alive) return;
+      const curNow = getCell(dayIso, srvId).texto;
+      const stillRemoved = detectRemovedPeople(prev.texto, curNow);
+      if (!stillRemoved.length) {
+        commitCelda(dayIso, srvId, { immediate: true, tipo: 'editar' });
+        return;
+      }
+      confirmingRemoval = true;
+      confirmingCellKey = k;
+      const nombres = stillRemoved.map((p) => esc(p.name)).join(', ');
+      const ok = await wiConfirmar(
+        `Se quitó a <b>${nombres}</b> de <b>${esc(dayLabelOf(dayIso))} · ${esc(srvNombre(srvId))}</b>.<br>Si fue por error, pulsa <b>Restaurar</b>.`,
+        {
+          titulo: stillRemoved.length === 1 ? `¿Quitar a ${stillRemoved[0].name}?` : `¿Quitar ${stillRemoved.length} nombres?`,
+          tipo: 'warning',
+          siTexto: 'Sí, quitar',
+          noTexto: 'Restaurar'
+        }
+      );
+      confirmingRemoval = false;
+      confirmingCellKey = '';
+      if (!alive || mesClaveDe(curYear, curMonth) !== mk) return;
+      if (!ok) {
+        getCell(dayIso, srvId).texto = prev.texto;
+        const ta = $('dayServicesWrap')?.querySelector(`[data-ta="${srvId}"]`);
+        if (ta && selectedIso === dayIso) ta.value = prev.texto;
+        renderAttendance();
+        schedulePosterDraw();
+        Mensaje('Nombre restaurado', 'success');
+      } else {
+        commitCelda(dayIso, srvId, { immediate: true, tipo: 'quitar', prevOverride: prev });
+      }
+    };
+
+    if (onBlur) runCheck();
+    else guardTimers.set(k, window.setTimeout(runCheck, 1100));
   };
 
   const cargarMes = (y, m) => {
@@ -331,6 +536,11 @@ export function init() {
     const cached = leerCacheLocal(ck, null);
     const semilla = mk === '2026-12' ? structuredClone(SEED_DEC_2026) : crearMesVacio(y, m);
     mesData = cached || semilla;
+    syncSavedMap(mesData);
+    activeCellKey = '';
+    guardTimers.forEach((t) => clearTimeout(t));
+    guardTimers.clear();
+    hideUndoBar();
     selectedIso = pickSmartIso(getActiveCols());
     statsManualAll = false;
     statsScope = selectedIso;
@@ -359,14 +569,25 @@ export function init() {
     const esMesPasado = mk < currentMonthKey;
     const aplicarRemoto = (remoto) => {
       if (!remoto || mesClaveDe(curYear, curMonth) !== mk) return;
-      const editing = document.activeElement?.tagName === 'TEXTAREA';
+      const protectKey = confirmingCellKey || activeCellKey;
+      const editing = confirmingRemoval || document.activeElement?.tagName === 'TEXTAREA';
+      const mergedCeldas = structuredClone(remoto.celdas || {});
+      if (editing && protectKey) {
+        const [aIso, aSrv] = protectKey.split(':');
+        const localCell = mesData?.celdas?.[aIso]?.[aSrv];
+        if (localCell) {
+          if (!mergedCeldas[aIso]) mergedCeldas[aIso] = {};
+          mergedCeldas[aIso][aSrv] = structuredClone(localCell);
+        }
+      }
       mesData = {
         ...crearMesVacio(y, m),
         ...remoto,
-        celdas: remoto.celdas || {},
+        celdas: mergedCeldas,
         asistenciaDia: remoto.asistenciaDia || {},
         sabadosExtra: Array.isArray(remoto.sabadosExtra) ? remoto.sabadosExtra : []
       };
+      syncSavedMap(remoto, editing ? protectKey : '');
       if (!editing) renderAll();
       else {
         schedulePosterDraw();
@@ -404,8 +625,8 @@ export function init() {
 
   // ── Renders UI ────────────────────────────────────────────────────────────
   const renderSatBar = () => {
-    const lblSat = $('lblSatMonth');
-    if (lblSat) lblSat.textContent = `${MESES_ES[curMonth].slice(0, 3)}:`;
+    const lblSat = $('lblSatTitle');
+    if (lblSat) lblSat.title = `Sábados de ${MESES_ES[curMonth]}`;
     const box = $('satChips');
     if (!box) return;
     const added = new Set(mesData.sabadosExtra || []);
@@ -416,10 +637,18 @@ export function init() {
       </button>`)
       .join('');
     box.querySelectorAll('[data-sat-iso]').forEach((b) => {
-      b.addEventListener('click', () => {
+      b.addEventListener('click', async () => {
         const iso = b.getAttribute('data-sat-iso');
         const list = mesData.sabadosExtra || [];
         if (list.includes(iso)) {
+          const hasData = Object.values(mesData?.celdas?.[iso] || {}).some((c) => String(c?.texto || '').trim().length > 0);
+          if (hasData) {
+            const ok = await wiConfirmar(
+              `<b>Sáb ${diaDeIso(iso)}</b> ya tiene servidores anotados.<br>Al quitarlo solo se oculta del poster (los datos siguen guardados).`,
+              { titulo: `¿Ocultar Sáb ${diaDeIso(iso)}?`, tipo: 'warning', siTexto: 'Ocultar', noTexto: 'Cancelar' }
+            );
+            if (!ok) return;
+          }
           mesData.sabadosExtra = list.filter((x) => x !== iso);
           if (selectedIso === iso) selectedIso = pickSmartIso(getActiveCols());
           Mensaje(`Sáb ${diaDeIso(iso)} quitado`, 'info');
@@ -428,7 +657,7 @@ export function init() {
           selectedIso = iso;
           Mensaje(`Sáb ${diaDeIso(iso)} agregado`, 'success');
         }
-        persistMes();
+        persistCampoMes('sabadosExtra', mesData.sabadosExtra, { immediate: true });
         renderAll();
       });
     });
@@ -569,13 +798,20 @@ export function init() {
     }).join('');
 
     wrap.querySelectorAll('[data-ta]').forEach((ta) => {
-      ta.addEventListener('focus', () => { activeTextarea = ta; updateSuggs(ta); });
+      ta.addEventListener('focus', () => {
+        activeTextarea = ta;
+        activeCellKey = cellKeyOf(selectedIso, ta.getAttribute('data-ta'));
+        updateSuggs(ta);
+      });
       ta.addEventListener('click', () => updateSuggs(ta));
       ta.addEventListener('keyup', (e) => {
         if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) updateSuggs(ta);
       });
       ta.addEventListener('blur', () => {
         const sId = ta.getAttribute('data-ta');
+        const dIso = selectedIso;
+        activeCellKey = '';
+        evaluarYGuardarCelda(dIso, sId, { onBlur: true });
         setTimeout(() => {
           if (document.activeElement !== ta) {
             const box = wrap.querySelector(`[data-sugg="${sId}"]`);
@@ -585,9 +821,10 @@ export function init() {
       });
       ta.addEventListener('input', () => {
         const sId = ta.getAttribute('data-ta');
+        activeCellKey = cellKeyOf(selectedIso, sId);
         getCell(selectedIso, sId).texto = ta.value;
         $('cloneMonthBar')?.classList.toggle('is-hidden', !mesEstaVacio());
-        persistMes();
+        evaluarYGuardarCelda(selectedIso, sId, { onBlur: false });
         renderAttendance();
         schedulePosterDraw();
         updateSuggs(ta);
@@ -616,7 +853,7 @@ export function init() {
         ta.setSelectionRange(nextCaret, nextCaret);
         getCell(selectedIso, sId).texto = ta.value;
         $('cloneMonthBar')?.classList.toggle('is-hidden', !mesEstaVacio());
-        persistMes();
+        commitCelda(selectedIso, sId, { tipo: 'editar' });
         renderAttendance();
         schedulePosterDraw();
         box.classList.add('is-hidden');
@@ -639,7 +876,7 @@ export function init() {
         ta.value = lines.join('\n');
         getCell(selectedIso, sId).texto = ta.value;
         $('cloneMonthBar')?.classList.toggle('is-hidden', !mesEstaVacio());
-        persistMes();
+        commitCelda(selectedIso, sId, { tipo: 'editar' });
         renderAttendance();
         schedulePosterDraw();
         ta.focus();
@@ -651,7 +888,7 @@ export function init() {
         const sId = btn.getAttribute('data-sp');
         const cell = getCell(selectedIso, sId);
         cell.especial = !cell.especial;
-        persistMes();
+        commitCelda(selectedIso, sId, { immediate: true, skipUndo: true });
         renderDayEditor();
         schedulePosterDraw();
       });
@@ -790,6 +1027,80 @@ export function init() {
   $('btnModeMonth')?.addEventListener('click', () => { rolMode = 'month'; renderAll(); });
   $('btnToggleRosterChips')?.addEventListener('click', () => $('rosterChipsWrap')?.classList.toggle('is-hidden'));
 
+  // ── Barra Deshacer + Modal Historial (restaurar en 1 toque) ────────────────
+  $('btnUndoClose')?.addEventListener('click', hideUndoBar);
+  $('btnUndoLast')?.addEventListener('click', () => {
+    if (!undoState || undoState.mk !== mesClaveDe(curYear, curMonth)) { hideUndoBar(); return; }
+    const { dayIso, srvId, prevCell, label } = undoState;
+    hideUndoBar();
+    clearGuardTimer(cellKeyOf(dayIso, srvId));
+    activeCellKey = '';
+    const cell = getCell(dayIso, srvId);
+    const curBeforeUndo = { texto: cell.texto, especial: cell.especial };
+    cell.texto = prevCell.texto;
+    cell.especial = Boolean(prevCell.especial);
+    commitCelda(dayIso, srvId, { immediate: true, tipo: 'restaurar', prevOverride: curBeforeUndo, skipUndo: true });
+    renderAll();
+    Mensaje(`Restaurado en ${label}`, 'success');
+  });
+
+  const inpHistAutor = $('inpHistAutor');
+  if (inpHistAutor) {
+    inpHistAutor.value = String(getls(AUTOR_KEY) || '');
+    inpHistAutor.addEventListener('input', () => savels(AUTOR_KEY, inpHistAutor.value.trim().slice(0, 32), HORAS_PERSIST));
+  }
+  const renderHistorialList = (list) => {
+    const wrap = $('histListWrap');
+    if (!wrap) return;
+    if (!list?.length) {
+      wrap.innerHTML = '<p class="kw-tiny-lbl kw-hist-empty">Aún no hay cambios guardados en este mes.<br>Desde ahora cada edición quedará respaldada aquí.</p>';
+      return;
+    }
+    wrap.innerHTML = list.map((it, idx) => {
+      const tag = it.tipo === 'quitar' ? 'Quitado' : it.tipo === 'restaurar' ? 'Restaurado' : it.tipo === 'clonar' ? 'Plantilla' : 'Editado';
+      const canRestore = it.tipo !== 'clonar' && it.servicioId !== 'mes' && Boolean(String(it.antes || '').trim() || it.despues);
+      return `<article class="kw-hist-item">
+        <div class="kw-hist-top">
+          <strong>${esc(dayLabelOf(it.diaIso))} · ${esc(it.servicioNombre || srvNombre(it.servicioId))}</strong>
+          <span class="kw-hist-tag is-${esc(it.tipo || 'editar')}">${tag}</span>
+        </div>
+        <div class="kw-hist-diff">
+          <div class="kw-hist-box is-antes"><small>Antes</small>${esc(it.antes || '—')}</div>
+          <div class="kw-hist-box is-despues"><small>Después</small>${esc(it.despues || '—')}</div>
+        </div>
+        <div class="kw-hist-acts">
+          <span class="kw-hist-meta"><i class="fa-solid fa-user" aria-hidden="true"></i> ${esc(it.autor || 'Equipo Kids')} · ${esc(tiempoRelativo(it.creado))}</span>
+          ${canRestore ? `<button type="button" class="kw-chip-act" data-hist-restore="${idx}"><i class="fa-solid fa-rotate-left" aria-hidden="true"></i> Restaurar</button>` : ''}
+        </div>
+      </article>`;
+    }).join('');
+    wrap.querySelectorAll('[data-hist-restore]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const it = list[Number(btn.getAttribute('data-hist-restore'))];
+        if (!it?.diaIso || !it?.servicioId) return;
+        const cell = getCell(it.diaIso, it.servicioId);
+        const curPrev = { texto: cell.texto, especial: cell.especial };
+        cell.texto = String(it.antes || '');
+        selectedIso = it.diaIso;
+        commitCelda(it.diaIso, it.servicioId, { immediate: true, tipo: 'restaurar', prevOverride: curPrev });
+        cerrarTodos();
+        renderAll();
+        Mensaje(`Restaurado ${dayLabelOf(it.diaIso)} · ${it.servicioNombre || srvNombre(it.servicioId)}`, 'success');
+      });
+    });
+  };
+  $('btnOpenHistorial')?.addEventListener('click', async () => {
+    const mk = mesClaveDe(curYear, curMonth);
+    const sub = $('histModalSub');
+    if (sub) sub.textContent = `${MESES_ES[curMonth]} ${curYear} · últimos 25 movimientos`;
+    abrirModal('modalHistorial');
+    const local = leerCacheLocal(histCacheKey(mk), []);
+    if (Array.isArray(local) && local.length) renderHistorialList(local);
+    else if ($('histListWrap')) $('histListWrap').innerHTML = '<p class="kw-tiny-lbl kw-hist-empty">Cargando historial...</p>';
+    const res = await listarHistorial({ col: COL_FIRESTORE.horarios, docId: mk, cacheKey: histCacheKey(mk), limite: 25 });
+    if (alive && mesClaveDe(curYear, curMonth) === mk) renderHistorialList(res.list);
+  });
+
   document.querySelectorAll('[data-poster-theme]').forEach((b) => b.addEventListener('click', () => {
     posterTheme = b.getAttribute('data-poster-theme') || 'turnos';
     syncPosterControls();
@@ -827,6 +1138,7 @@ export function init() {
           asistenciaDia: res.data.asistenciaDia || {},
           sabadosExtra: Array.isArray(res.data.sabadosExtra) ? res.data.sabadosExtra : []
         };
+        syncSavedMap(mesData);
         renderAll();
       }
       if (mk >= currentMonthKey) {
@@ -837,14 +1149,25 @@ export function init() {
           cacheKey: ck,
           onData: (data, origen) => {
             if (!alive || origen !== 'nube' || mesClaveDe(curYear, curMonth) !== mk) return;
-            const editing = document.activeElement?.tagName === 'TEXTAREA';
+            const protectKey = confirmingCellKey || activeCellKey;
+            const editing = confirmingRemoval || document.activeElement?.tagName === 'TEXTAREA';
+            const mergedCeldas = structuredClone(data.celdas || {});
+            if (editing && protectKey) {
+              const [aIso, aSrv] = protectKey.split(':');
+              const localCell = mesData?.celdas?.[aIso]?.[aSrv];
+              if (localCell) {
+                if (!mergedCeldas[aIso]) mergedCeldas[aIso] = {};
+                mergedCeldas[aIso][aSrv] = structuredClone(localCell);
+              }
+            }
             mesData = {
               ...crearMesVacio(curYear, curMonth),
               ...data,
-              celdas: data.celdas || {},
+              celdas: mergedCeldas,
               asistenciaDia: data.asistenciaDia || {},
               sabadosExtra: Array.isArray(data.sabadosExtra) ? data.sabadosExtra : []
             };
+            syncSavedMap(data, editing ? protectKey : '');
             if (!editing) renderAll();
             else { schedulePosterDraw(); scheduleAttDraw(); }
           }
@@ -982,6 +1305,13 @@ export function init() {
       return;
     }
     persistMes();
+    syncSavedMap(mesData);
+    registrarHistorial({
+      col: COL_FIRESTORE.horarios,
+      docId: mesClaveDe(curYear, curMonth),
+      cacheKey: histCacheKey(mesClaveDe(curYear, curMonth)),
+      entry: { diaIso: selectedIso, servicioId: 'mes', servicioNombre: 'Plantilla', antes: '', despues: `Copiado de ${MESES_ES[pm]} (${copied} días)`, autor: getHistAutor(), tipo: 'clonar' }
+    });
     renderAll();
     Mensaje(`Plantilla copiada de ${MESES_ES[pm]} · Ajusta lo necesario`, 'success');
   });
@@ -997,7 +1327,7 @@ export function init() {
       ausentesTexto: $('taAusentes')?.value ?? '',
       presentesManual: manualP
     };
-    persistMes();
+    persistCampoMes(`asistenciaDia.${statsScope}`, mesData.asistenciaDia[statsScope], { delayMs: 700 });
     renderAttendance();
     if (rolMode === 'month') renderMonthTable();
   };
@@ -1017,7 +1347,7 @@ export function init() {
     const taA = $('taAusentes');
     if (taP) taP.value = names;
     if (taA) taA.value = '';
-    persistMes();
+    persistCampoMes(`asistenciaDia.${statsScope}`, mesData.asistenciaDia[statsScope], { immediate: true });
     renderAttendance();
     if (rolMode === 'month') renderMonthTable();
     Mensaje('Presentes sincronizados con el rol', 'success');
@@ -1161,6 +1491,9 @@ export function init() {
     if (posterRaf) { cancelAnimationFrame(posterRaf); posterRaf = 0; }
     if (attRaf) { cancelAnimationFrame(attRaf); attRaf = 0; }
     if (unsubMes) { unsubMes(); unsubMes = null; }
+    guardTimers.forEach((t) => clearTimeout(t));
+    guardTimers.clear();
+    if (undoTimer) { clearTimeout(undoTimer); undoTimer = null; }
     offEstadoNube?.();
     if (keeperTimer) { clearInterval(keeperTimer); keeperTimer = null; }
   };

@@ -75,6 +75,25 @@ service cloud.firestore {
         && request.resource.data.activo is bool
         && request.resource.data.actualizado == request.time;
       allow delete: if false;
+
+      // 2b. Historial inmutable de cambios por celda (solo crear y leer)
+      match /historial/{revId} {
+        allow read: if true;
+        allow create: if esMesId(mesId)
+          && request.resource.data.keys().hasOnly([
+            'diaIso', 'servicioId', 'servicioNombre',
+            'antes', 'despues', 'autor', 'tipo', 'creado'
+          ])
+          && esIsoFecha(request.resource.data.diaIso)
+          && esStr(request.resource.data.servicioId, 16)
+          && esStr(request.resource.data.servicioNombre, 40)
+          && esStr(request.resource.data.antes, 600)
+          && esStr(request.resource.data.despues, 600)
+          && esStr(request.resource.data.autor, 40)
+          && request.resource.data.tipo in ['editar', 'quitar', 'restaurar', 'clonar']
+          && request.resource.data.creado == request.time;
+        allow update, delete: if false;
+      }
     }
 
     // 3. Recursos para maestros

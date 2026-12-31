@@ -211,6 +211,108 @@ export async function guardarDoc({ col, docId, data, cacheKey }) {
   }
 }
 
+// ── Escritura granular por campo/celda (evita sobrescribir otras celdas/días) ─
+export async function guardarCampoDoc({ col, docId, fieldPath, value, baseDoc, cacheKey, pendKey }) {
+  setEstadoNube('sync', 'Guardando');
+  const pk = pendKey || `${col}:${docId}:${fieldPath}`;
+  try {
+    const { db, fs } = await getFirestoreKit();
+    const ref = fs.doc(db, col, docId);
+    try {
+      await fs.updateDoc(ref, {
+        [fieldPath]: value,
+        actualizado: fs.serverTimestamp()
+      });
+    } catch (err) {
+      // Si el documento mensual aún no existe en Firestore, lo crea completo una sola vez
+      if (err?.code === 'not-found' && baseDoc) {
+        const { id: _ignore, creado: _cr, actualizado: _act, ...limpio } = baseDoc;
+        await fs.setDoc(ref, { ...limpio, actualizado: fs.serverTimestamp() }, { merge: true });
+      } else {
+        throw err;
+      }
+    }
+    marcarPendiente(pk, null);
+    setEstadoNube('ok', 'Guardado');
+    return { ok: true };
+  } catch (err) {
+    marcarPendiente(pk, { tipo: 'campo', col, docId, fieldPath, value, cacheKey });
+    setEstadoNube(typeof navigator !== 'undefined' && !navigator.onLine ? 'off' : 'local');
+    return { ok: false, error: err };
+  }
+}
+
+// ── Escritura con debounce (celda granular, sin perder cambios offline) ──────
+export function guardarCampoDebounced({ key, col, docId, fieldPath, value, baseDoc, cacheKey, delayMs = 700, onSaved }) {
+  const localSnap = { ...(baseDoc || {}), actualizado: Date.now() };
+  if (cacheKey) guardarCacheLocal(cacheKey, localSnap);
+  setEstadoNube('sync', 'Guardando');
+
+  const prev = _debounceTimers.get(key);
+  if (prev) clearTimeout(prev);
+
+  _pendingWrites.set(key, { tipo: 'campo', col, docId, fieldPath, value, baseDoc, cacheKey, pendKey: key, onSaved });
+  const timer = window.setTimeout(async () => {
+    _debounceTimers.delete(key);
+    _pendingWrites.delete(key);
+    const res = await guardarCampoDoc({ col, docId, fieldPath, value, baseDoc, cacheKey, pendKey: key });
+    onSaved?.(res);
+  }, delayMs);
+  _debounceTimers.set(key, timer);
+}
+
+export function cancelarDebounced(key) {
+  const prev = _debounceTimers.get(key);
+  if (prev) { clearTimeout(prev); _debounceTimers.delete(key); }
+  _pendingWrites.delete(key);
+}
+
+// ── Historial inmutable por subcolección (horarios/{mesId}/historial) ────────
+export async function registrarHistorial({ col, docId, entry, cacheKey }) {
+  const ahora = Date.now();
+  const revId = `${ahora}-${wiCodigo(4).toLowerCase()}`;
+  const localItem = { id: revId, ...entry, creado: ahora };
+  if (cacheKey) {
+    const prev = leerCacheLocal(cacheKey, []);
+    const next = [localItem, ...(Array.isArray(prev) ? prev : [])].slice(0, 25);
+    guardarCacheLocal(cacheKey, next);
+  }
+  try {
+    const { db, fs } = await getFirestoreKit();
+    await fs.setDoc(fs.doc(db, col, docId, 'historial', revId), {
+      diaIso: String(entry.diaIso || ''),
+      servicioId: String(entry.servicioId || '').slice(0, 16),
+      servicioNombre: String(entry.servicioNombre || '').slice(0, 40),
+      antes: String(entry.antes ?? '').slice(0, 600),
+      despues: String(entry.despues ?? '').slice(0, 600),
+      autor: String(entry.autor || 'Equipo Kids').slice(0, 40),
+      tipo: ['editar', 'quitar', 'restaurar', 'clonar'].includes(entry.tipo) ? entry.tipo : 'editar',
+      creado: fs.serverTimestamp()
+    });
+    return { ok: true, item: localItem };
+  } catch {
+    return { ok: false, item: localItem };
+  }
+}
+
+export async function listarHistorial({ col, docId, cacheKey, limite = 25 }) {
+  const local = cacheKey ? leerCacheLocal(cacheKey, []) : [];
+  try {
+    const { db, fs } = await getFirestoreKit();
+    const q = fs.query(
+      fs.collection(db, col, docId, 'historial'),
+      fs.orderBy('creado', 'desc'),
+      fs.limit(limite)
+    );
+    const snap = await fs.getDocs(q);
+    const list = snap.docs.map((d) => serializarDoc({ id: d.id, ...d.data() }));
+    if (cacheKey) guardarCacheLocal(cacheKey, list);
+    return { ok: true, list };
+  } catch {
+    return { ok: false, list: Array.isArray(local) ? local : [] };
+  }
+}
+
 // ── Escritura con debounce (700 ms) + flush automático al bloquear / online ──
 export function guardarDocDebounced({ key, col, docId, data, cacheKey, delayMs = 700 }) {
   const localSnap = { ...data, actualizado: Date.now() };
@@ -239,17 +341,27 @@ export async function flushPendientes() {
     const item = _pendingWrites.get(key);
     _pendingWrites.delete(key);
     if (item) {
-      flushedKeys.add(`${item.col}:${item.docId}`);
-      tasks.push(guardarDoc(item));
+      if (item.tipo === 'campo') {
+        flushedKeys.add(item.pendKey || key);
+        tasks.push(guardarCampoDoc(item));
+      } else {
+        flushedKeys.add(`${item.col}:${item.docId}`);
+        tasks.push(guardarDoc(item));
+      }
     }
   }
   const cola = getls(STORAGE_KEYS.syncPendientes);
   if (cola && typeof cola === 'object' && navigator.onLine !== false) {
     for (const [pKey, meta] of Object.entries(cola)) {
-      if (!meta?.col || !meta?.docId || !meta?.cacheKey || flushedKeys.has(pKey)) continue;
-      const latest = leerCacheLocal(meta.cacheKey, null);
-      if (latest) tasks.push(guardarDoc({ col: meta.col, docId: meta.docId, data: latest, cacheKey: meta.cacheKey }));
-      else marcarPendiente(pKey, null);
+      if (!meta?.col || !meta?.docId || flushedKeys.has(pKey)) continue;
+      if (meta.tipo === 'campo' && meta.fieldPath) {
+        const baseDoc = meta.cacheKey ? leerCacheLocal(meta.cacheKey, null) : undefined;
+        tasks.push(guardarCampoDoc({ col: meta.col, docId: meta.docId, fieldPath: meta.fieldPath, value: meta.value, baseDoc, cacheKey: meta.cacheKey, pendKey: pKey }));
+      } else if (meta.cacheKey) {
+        const latest = leerCacheLocal(meta.cacheKey, null);
+        if (latest) tasks.push(guardarDoc({ col: meta.col, docId: meta.docId, data: latest, cacheKey: meta.cacheKey }));
+        else marcarPendiente(pKey, null);
+      }
     }
   }
   if (tasks.length) await Promise.allSettled(tasks);
